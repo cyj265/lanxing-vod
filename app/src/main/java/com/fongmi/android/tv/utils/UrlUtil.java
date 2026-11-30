@@ -14,8 +14,13 @@ import java.io.File;
 public class UrlUtil {
 
     public static Uri uri(String url) {
-        url = url.trim().replace("\\", "");
+        url = normalize(url);
         return url.startsWith("/") ? Uri.fromFile(new File(url)) : Uri.parse(url);
+    }
+
+    /** 归一化 url：空值回退为空串，避免下游 trim() 空指针；包级可见供单测覆盖 */
+    static String normalize(String url) {
+        return url == null ? "" : url.trim().replace("\\", "");
     }
 
     public static String scheme(String url) {
