@@ -19,6 +19,7 @@ import androidx.core.os.HandlerCompat;
 import com.fongmi.android.tv.utils.CrashLog;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ReleaseTrust;
+import com.fongmi.android.tv.utils.SpiderCrashGuard;
 import com.fongmi.hook.Hook;
 import com.fongmi.android.tv.utils.AppLog;
 import com.github.catvod.Init;
@@ -95,6 +96,9 @@ public class App extends Application implements Application.ActivityLifecycleCal
         // 在 provider 里安装会被它覆盖，这里再包一层才能真正做到崩溃先落盘。
         CrashLog.install(this);
         if (!BuildConfig.BUGLY_APP_ID.isEmpty() && isOfficialSignature()) initBugly();
+        // 站源 jar 异步崩溃兜底（Bugly #8002/#8004）：必须最后装，包住 Bugly/CrashLog，
+        // 命中则连上报一起拦掉；否则 Bugly 在最外层会先上报再透传，拦不住
+        SpiderCrashGuard.install();
     }
 
     /**
