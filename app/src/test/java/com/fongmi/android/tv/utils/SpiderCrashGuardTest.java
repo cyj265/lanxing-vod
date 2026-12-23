@@ -75,4 +75,78 @@ public class SpiderCrashGuardTest {
         IllegalArgumentException e = new IllegalArgumentException("bad argument");
         assertFalse(SpiderCrashGuard.isJarNoise(e));
     }
+
+    @Test
+    public void cachedContextNpeInSpiderSwallowed() {
+        // Bugly #3056：站源 jar 缓存的 Context 失效后调用 getSystemService
+        NullPointerException e = new NullPointerException(
+                "Attempt to invoke virtual method 'java.lang.Object android.content.Context.getSystemService(java.lang.String)' on a null object reference");
+        e.setStackTrace(new StackTraceElement[]{
+                frame("com.github.catvod.spider.merge.q.s", "q", 0),
+                frame("android.os.Handler", "handleCallback", 1),
+                frame("android.os.Looper", "loop", 1)
+        });
+        assertTrue(SpiderCrashGuard.isJarNoise(e));
+    }
+
+    @Test
+    public void cachedContextNpeInAppNotSwallowed() {
+        NullPointerException e = new NullPointerException(
+                "Attempt to invoke virtual method 'java.lang.Object android.content.Context.getSystemService(java.lang.String)' on a null object reference");
+        e.setStackTrace(new StackTraceElement[]{
+                frame("com.fongmi.android.tv.ui.activity.VideoActivity", "initView", 10),
+                frame("android.os.Handler", "handleCallback", 1)
+        });
+        assertFalse(SpiderCrashGuard.isJarNoise(e));
+    }
+
+    @Test
+    public void unrelatedNpeNotSwallowed() {
+        NullPointerException e = new NullPointerException("some field is null");
+        e.setStackTrace(new StackTraceElement[]{frame("com.github.catvod.spider.Source", "parse", 1)});
+        assertFalse(SpiderCrashGuard.isJarNoise(e));
+    }
+
+    @Test
+    public void networkOnMainThreadInSpiderSwallowed() {
+        // Bugly #3054：异常消息为空，栈顶经过平台/okhttp 帧后落到站源 jar
+        android.os.NetworkOnMainThreadException e = new android.os.NetworkOnMainThreadException();
+        e.setStackTrace(new StackTraceElement[]{
+                frame("android.os.StrictMode", "onNetwork", 1),
+                frame("okhttp3.internal.connection.RealCall", "execute", 1),
+                frame("com.github.catvod.spider.merge.n.r", "s", 0),
+                frame("android.os.Handler", "handleCallback", 1)
+        });
+        assertTrue(SpiderCrashGuard.isJarNoise(e));
+    }
+
+    @Test
+    public void networkOnMainThreadInAppNotSwallowed() {
+        android.os.NetworkOnMainThreadException e = new android.os.NetworkOnMainThreadException();
+        e.setStackTrace(new StackTraceElement[]{
+                frame("okhttp3.internal.connection.RealCall", "execute", 1),
+                frame("com.fongmi.android.tv.utils.Download", "run", 1)
+        });
+        assertFalse(SpiderCrashGuard.isJarNoise(e));
+    }
+
+    @Test
+    public void illegalStateUrlNullInSpiderSwallowed() {
+        // Bugly #2045：站源 jar 内部校验 url 为空
+        IllegalStateException e = new IllegalStateException("url == null");
+        e.setStackTrace(new StackTraceElement[]{
+                frame("com.github.catvod.spider.merge.a.v", "f", 0),
+                frame("android.os.Handler", "handleCallback", 1)
+        });
+        assertTrue(SpiderCrashGuard.isJarNoise(e));
+    }
+
+    @Test
+    public void illegalStateUrlNullInAppNotSwallowed() {
+        IllegalStateException e = new IllegalStateException("url == null");
+        e.setStackTrace(new StackTraceElement[]{
+                frame("com.fongmi.android.tv.player.PlayerManager", "start", 1)
+        });
+        assertFalse(SpiderCrashGuard.isJarNoise(e));
+    }
 }
