@@ -79,7 +79,8 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
         return cache = new SimpleCache(dir, new LeastRecentlyUsedCacheEvictor(getMaxCacheSize(dir)), getDatabaseProvider());
     }
 
-    private static StandaloneDatabaseProvider getDatabaseProvider() {
+    /** 与离线缓存共享同一数据库连接，避免两个 SQLiteOpenHelper 同时操作同一个 Media3 元数据库 */
+    public static synchronized StandaloneDatabaseProvider getDatabaseProvider() {
         if (databaseProvider == null) databaseProvider = new StandaloneDatabaseProvider(App.get());
         return databaseProvider;
     }

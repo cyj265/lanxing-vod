@@ -131,6 +131,7 @@ public class HomeActivity extends BaseActivity {
     private void bindTabs() {
         mBinding.tabVod.setOnClickListener(v -> change(TAB_VOD));
         mBinding.tabHistory.setOnClickListener(v -> change(TAB_HISTORY));
+        mBinding.tabOffline.setOnClickListener(v -> openOffline());
         mBinding.tabSetting.setOnClickListener(v -> change(TAB_SETTING));
         mBinding.tabLive.setOnClickListener(v -> openLive());
         mBinding.tabLive.setOnLongClickListener(this::addShortcut);
@@ -214,6 +215,11 @@ public class HomeActivity extends BaseActivity {
         return false;
     }
 
+    private boolean openOffline() {
+        OfflineActivity.start(this);
+        return false;
+    }
+
     private boolean addShortcut(View view) {
         ShortcutInfoCompat info = new ShortcutInfoCompat.Builder(this, getString(R.string.nav_live)).setIcon(IconCompat.createWithResource(this, R.mipmap.ic_launcher)).setIntent(new Intent(Intent.ACTION_VIEW, null, this, LiveActivity.class)).setShortLabel(getString(R.string.nav_live)).build();
         PendingIntent pendingIntent = PendingIntent.getBroadcast(this, 0, new Intent(this, ShortcutReceiver.class).setAction(ShortcutReceiver.ACTION), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -245,6 +251,8 @@ public class HomeActivity extends BaseActivity {
         setTab(mBinding.tabVod, mBinding.iconVod, mBinding.textVod, mSelected == TAB_VOD, primary, normal);
         setTab(mBinding.tabHistory, mBinding.iconHistory, mBinding.textHistory, mSelected == TAB_HISTORY, primary, normal);
         setTab(mBinding.tabSetting, mBinding.iconSetting, mBinding.textSetting, mSelected == TAB_SETTING, primary, normal);
+        mBinding.iconOffline.setColorFilter(normal, PorterDuff.Mode.SRC_IN);
+        mBinding.textOffline.setTextColor(normal);
     }
 
     private void setTab(LinearLayout tab, ImageView icon, TextView text, boolean selected, int primary, int normal) {

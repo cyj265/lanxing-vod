@@ -77,6 +77,8 @@ import com.fongmi.android.tv.event.CastEvent;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.impl.CustomTarget;
 import com.fongmi.android.tv.model.VideoViewModel;
+import com.fongmi.android.tv.offline.OfflineManager;
+import com.fongmi.android.tv.offline.OfflineVideo;
 import com.fongmi.android.tv.playback.PlaybackAction;
 import com.fongmi.android.tv.playback.PlaybackIntent;
 import com.fongmi.android.tv.playback.PlaybackOrientation;
@@ -439,6 +441,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
         if (target == mBinding.deferredPlay) onDeferredPlay(target);
         else if (target == mBinding.keepBtn) onKeep();
         else if (target == mBinding.quickBtn) onName();
+        else if (target == mBinding.cacheBtn) onCache();
         else if (target == mBinding.castBtn) onCast();
         else if (target == mBinding.settingBtn) onSetting();
         else onPlayer(); // 平板 action_bar 的「播放器」入口
@@ -458,7 +461,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
         if (isFullscreen() || isInPictureInPictureMode()) return null;
         View[] views = {
                 mBinding.deferredPlay, mBinding.keepBtn, mBinding.quickBtn,
-                mBinding.castBtn, mBinding.settingBtn
+                mBinding.cacheBtn, mBinding.castBtn, mBinding.settingBtn
         };
         Rect rect = new Rect();
         int[] loc = new int[2];
@@ -483,6 +486,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
         setClick(mBinding.reverse, view -> onReverse());
         setClick(mBinding.director, view -> onDirector());
         setActionClick(mBinding.quickBtn);
+        setActionClick(mBinding.cacheBtn);
         setActionClick(mBinding.deferredPlay);
         setActionClick(mBinding.settingBtn);
         setLongClick(mBinding.name, view -> onChange());
@@ -516,6 +520,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
         setClick(mBinding.control.action.edition, view -> onEdition());
         setClick(mBinding.control.action.chapter, view -> onChapter());
         setClick(mBinding.control.action.episodes, view -> onEpisodes());
+        setClick(mBinding.control.action.cache, view -> onCache());
         setClick(mBinding.control.action.qualityPick, this::onQualityPick);
         setLongClick(mBinding.control.action.speed, view -> onSpeedLong());
         setLongClick(mBinding.control.action.ending, view -> onEndingReset());
@@ -888,7 +893,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
         // 四个按钮会整行从首屏消失。按钮的点击由 Activity 层兜底保证，这里只确保可见。
         // 全屏/画中画下保持隐藏，避免起播流程重新把竖屏按钮行显示出来
         if (mBinding.detailActions != null) mBinding.detailActions.setVisibility(isFullscreen() || isInPictureInPictureMode() ? View.GONE : View.VISIBLE);
-        for (View button : new View[]{mBinding.deferredPlay, mBinding.keepBtn, mBinding.quickBtn, mBinding.castBtn, mBinding.settingBtn}) {
+        for (View button : new View[]{mBinding.deferredPlay, mBinding.keepBtn, mBinding.quickBtn, mBinding.cacheBtn, mBinding.castBtn, mBinding.settingBtn}) {
             if (button == null) continue;
             button.setEnabled(true);
             button.setClickable(true);
@@ -956,7 +961,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
         mBinding.deferredPlay.setBackgroundTintList(ColorStateList.valueOf(theme.accent));
         mBinding.deferredPlay.setTextColor(theme.onAccent);
         mBinding.deferredPlay.setIconTint(ColorStateList.valueOf(theme.onAccent));
-        for (android.widget.ImageView button : new android.widget.ImageView[]{mBinding.quickBtn, mBinding.castBtn, mBinding.settingBtn}) {
+        for (android.widget.ImageView button : new android.widget.ImageView[]{mBinding.quickBtn, mBinding.cacheBtn, mBinding.castBtn, mBinding.settingBtn}) {
             if (button == null) continue;
             button.setBackground(theme.actionCircle());
             button.setImageTintList(ColorStateList.valueOf(theme.onSurface));
@@ -1436,6 +1441,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
 
     private void setEpisodeAdapter(List<Episode> items) {
         mBinding.control.action.episodes.setVisibility(items.size() < 2 ? View.GONE : View.VISIBLE);
+        mBinding.control.action.cache.setVisibility(items.isEmpty() ? View.GONE : View.VISIBLE);
         mBinding.control.next.setVisibility(items.size() < 2 ? View.GONE : View.VISIBLE);
         mBinding.control.prev.setVisibility(items.size() < 2 ? View.GONE : View.VISIBLE);
         mBinding.reverse.setVisibility(items.size() < 2 ? View.GONE : View.VISIBLE);
@@ -1587,6 +1593,32 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     private void checkPrev() {
         setR1Callback();
         mVod.prevEpisode(true);
+    }
+
+    /** 离线缓存当前已选剧集：先固化快照，后台解析直链后交给 Media3 前台下载服务 */
+    private void onCache() {
+        if (mVod == null) {
+            Notify.show(R.string.offline_no_episode);
+            return;
+        }
+        Flag flag = mVod.getSelectedFlag();
+        Episode episode = mVod.getSelectedEpisode();
+        if (flag == null || episode == null || episode.getUrl().isEmpty()) {
+            Notify.show(R.string.offline_no_episode);
+            return;
+        }
+        Site site = getSite();
+        OfflineVideo draft = OfflineVideo.create(
+                getKey(),
+                site == null ? "" : site.getName(),
+                VodConfig.getUrl(),
+                getId(),
+                getVodName(),
+                getVodPic(),
+                flag.getFlag(),
+                episode.getName(),
+                episode.getUrl());
+        OfflineManager.enqueue(draft);
     }
 
     private void onSetting() {

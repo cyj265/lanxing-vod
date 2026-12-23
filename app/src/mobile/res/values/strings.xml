@@ -121,4 +121,36 @@
     <string name="history_watched">Watched %d%%</string>
     <string name="record_tab_history">History</string>
     <string name="record_tab_keep">Keep</string>
+    <!-- Offline cache -->
+    <string name="nav_offline">Offline</string>
+    <string name="offline_title">Offline cache</string>
+    <string name="offline_cache">Cache</string>
+    <string name="offline_empty">No offline downloads yet\nTap Cache while watching an episode to save it here</string>
+    <string name="offline_summary">%1$s · %2$d items</string>
+    <string name="offline_resolving">Resolving episode link…</string>
+    <string name="offline_enqueued">Added to offline downloads</string>
+    <string name="offline_resolve_fail">Could not resolve episode link</string>
+    <string name="offline_enqueue_fail">Could not start download</string>
+    <string name="offline_space_low">Storage is too low to download</string>
+    <string name="offline_pause_all">Pause all</string>
+    <string name="offline_resume_all">Resume all</string>
+    <string name="offline_timeout_hint">Background download time limit reached. Tap Resume all to continue.</string>
+    <string name="offline_low_space_hint">Downloads paused: device storage is low.</string>
+    <string name="offline_unsupported_drm">DRM-protected streams cannot be cached offline</string>
+    <string name="offline_unsupported_parse">This source needs parsing and cannot be cached offline</string>
+    <string name="offline_unsupported_url">Only HTTP(S) episode links can be cached offline</string>
+    <string name="offline_no_episode">Select an episode first</string>
+    <string name="offline_delete_title">Remove offline download?</string>
+    <string name="offline_play_fail">Offline cache is missing or damaged</string>
+    <string name="offline_status_completed">Completed · %1$s</string>
+    <string name="offline_status_failed">Failed · tap to retry</string>
+    <string name="offline_status_low_space">Stopped · storage low</string>
+    <string name="offline_status_paused">Paused</string>
+    <string name="offline_status_removing">Removing…</string>
+    <string name="offline_status_queued">Queued</string>
+    <string name="offline_status_retrying">Retrying…</string>
+    <string name="offline_status_downloading_size">Downloading %1$d%% · %2$s / %3$s</string>
+    <string name="offline_status_downloading">Downloading %1$d%% · %2$s</string>
+    <string name="offline_status_downloading_unknown">Downloading %1$d%%</string>
+    <string name="offline_notification_channel">Offline downloads</string>
 </resources>

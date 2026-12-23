@@ -54,6 +54,16 @@ public class VodPlaybackController {
         return host.getVodId();
     }
 
+    /** 当前已选线路，详情未加载/无选集时返回 null，供离线缓存等旁路功能读取 */
+    public Flag getSelectedFlag() {
+        return state.hasEpisode() ? state.getFlag() : null;
+    }
+
+    /** 当前已选剧集，与播放请求使用的选集一致 */
+    public Episode getSelectedEpisode() {
+        return state.hasEpisode() ? state.getEpisode() : null;
+    }
+
     public void requestDetail() {
         String key = host.getVodKey();
         String id = host.getVodId();

@@ -112,4 +112,36 @@
     <string name="history_watched">已看 %d%%</string>
     <string name="record_tab_history">历史</string>
     <string name="record_tab_keep">收藏</string>
+    <!-- 离线缓存 -->
+    <string name="nav_offline">缓存</string>
+    <string name="offline_title">离线缓存</string>
+    <string name="offline_cache">缓存本集</string>
+    <string name="offline_empty">还没有离线缓存\n播放时点「缓存」即可保存当前剧集</string>
+    <string name="offline_summary">已用 %1$s · 共 %2$d 项</string>
+    <string name="offline_resolving">正在解析选集地址…</string>
+    <string name="offline_enqueued">已加入离线下载</string>
+    <string name="offline_resolve_fail">解析失败，请检查源或选集</string>
+    <string name="offline_enqueue_fail">无法开始下载</string>
+    <string name="offline_space_low">存储空间不足，无法缓存</string>
+    <string name="offline_pause_all">全部暂停</string>
+    <string name="offline_resume_all">全部继续</string>
+    <string name="offline_timeout_hint">后台下载达到系统时限，点「全部继续」可恢复</string>
+    <string name="offline_low_space_hint">存储空间不足，下载已暂停</string>
+    <string name="offline_unsupported_drm">该内容有 DRM 保护，无法离线缓存</string>
+    <string name="offline_unsupported_parse">该源需要二次解析，暂不支持离线缓存</string>
+    <string name="offline_unsupported_url">仅支持 HTTP(S) 视频地址离线缓存</string>
+    <string name="offline_no_episode">请先选择要缓存的剧集</string>
+    <string name="offline_delete_title">移除离线缓存？</string>
+    <string name="offline_play_fail">离线缓存缺失或已损坏</string>
+    <string name="offline_status_completed">已完成 · %1$s</string>
+    <string name="offline_status_failed">下载失败 · 点击重试</string>
+    <string name="offline_status_low_space">已停止 · 空间不足</string>
+    <string name="offline_status_paused">已暂停</string>
+    <string name="offline_status_removing">正在移除…</string>
+    <string name="offline_status_queued">排队中</string>
+    <string name="offline_status_retrying">正在重试…</string>
+    <string name="offline_status_downloading_size">下载中 %1$d%% · %2$s / %3$s</string>
+    <string name="offline_status_downloading">下载中 %1$d%% · %2$s</string>
+    <string name="offline_status_downloading_unknown">下载中 %1$d%%</string>
+    <string name="offline_notification_channel">离线下载</string>
 </resources>

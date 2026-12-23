@@ -112,4 +112,36 @@
     <string name="history_watched">已看 %d%%</string>
     <string name="record_tab_history">歷史</string>
     <string name="record_tab_keep">收藏</string>
+    <!-- 離線快取 -->
+    <string name="nav_offline">快取</string>
+    <string name="offline_title">離線快取</string>
+    <string name="offline_cache">快取本集</string>
+    <string name="offline_empty">還沒有離線快取\n播放時點「快取」即可儲存目前劇集</string>
+    <string name="offline_summary">已用 %1$s · 共 %2$d 項</string>
+    <string name="offline_resolving">正在解析選集網址…</string>
+    <string name="offline_enqueued">已加入離線下載</string>
+    <string name="offline_resolve_fail">解析失敗，請檢查來源或選集</string>
+    <string name="offline_enqueue_fail">無法開始下載</string>
+    <string name="offline_space_low">儲存空間不足，無法快取</string>
+    <string name="offline_pause_all">全部暫停</string>
+    <string name="offline_resume_all">全部繼續</string>
+    <string name="offline_timeout_hint">背景下載達到系統時限，點「全部繼續」可恢復</string>
+    <string name="offline_low_space_hint">儲存空間不足，下載已暫停</string>
+    <string name="offline_unsupported_drm">此內容有 DRM 保護，無法離線快取</string>
+    <string name="offline_unsupported_parse">此來源需要二次解析，暫不支援離線快取</string>
+    <string name="offline_unsupported_url">僅支援 HTTP(S) 影片網址離線快取</string>
+    <string name="offline_no_episode">請先選擇要快取的劇集</string>
+    <string name="offline_delete_title">移除離線快取？</string>
+    <string name="offline_play_fail">離線快取缺失或已損壞</string>
+    <string name="offline_status_completed">已完成 · %1$s</string>
+    <string name="offline_status_failed">下載失敗 · 點擊重試</string>
+    <string name="offline_status_low_space">已停止 · 空間不足</string>
+    <string name="offline_status_paused">已暫停</string>
+    <string name="offline_status_removing">正在移除…</string>
+    <string name="offline_status_queued">排隊中</string>
+    <string name="offline_status_retrying">正在重試…</string>
+    <string name="offline_status_downloading_size">下載中 %1$d%% · %2$s / %3$s</string>
+    <string name="offline_status_downloading">下載中 %1$d%% · %2$s</string>
+    <string name="offline_status_downloading_unknown">下載中 %1$d%%</string>
+    <string name="offline_notification_channel">離線下載</string>
 </resources>

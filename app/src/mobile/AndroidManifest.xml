@@ -132,6 +132,16 @@
             android:name=".ui.activity.CategoryListActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout" />
 
+        <activity
+            android:name=".ui.activity.OfflineActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.activity.OfflinePlaybackActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|uiMode|orientation"
+            android:exported="false" />
+
         <receiver
             android:name=".receiver.ShortcutReceiver"
             android:exported="false" />
