@@ -54,11 +54,6 @@ public class OfflineActivity extends BaseActivity implements OfflineAdapter.OnCl
     }
 
     @Override
-    protected boolean customWall() {
-        return false;
-    }
-
-    @Override
     protected void initView(Bundle savedInstanceState) {
         mBinding.toolbar.setNavigationOnClickListener(v -> finish());
         mBinding.recycler.setLayoutManager(new LinearLayoutManager(this));

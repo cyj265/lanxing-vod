@@ -158,4 +158,7 @@
     <string name="offline_rewind">Rewind 5 seconds</string>
     <string name="offline_play_pause">Play or pause</string>
     <string name="offline_forward">Forward 5 seconds</string>
+    <string name="offline_media_info">Title: %1$s\nDuration: %2$s\nResolution: %3$s\nFormat: %4$s</string>
+    <string name="offline_no_track">No selectable tracks</string>
+    <string name="offline_unknown">Unknown</string>
 </resources>

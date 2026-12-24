@@ -149,4 +149,7 @@
     <string name="offline_rewind">快退 5 秒</string>
     <string name="offline_play_pause">播放或暫停</string>
     <string name="offline_forward">快進 5 秒</string>
+    <string name="offline_media_info">標題：%1$s\n時長：%2$s\n解析度：%3$s\n格式：%4$s</string>
+    <string name="offline_no_track">暫無可選軌道</string>
+    <string name="offline_unknown">未知</string>
 </resources>

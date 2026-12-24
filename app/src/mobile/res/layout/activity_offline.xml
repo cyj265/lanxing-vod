@@ -4,7 +4,6 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg"
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
@@ -78,8 +77,12 @@
             android:lineSpacingExtra="6dp"
             android:paddingStart="32dp"
             android:paddingEnd="32dp"
+            android:shadowColor="@color/black"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="6"
             android:text="@string/offline_empty"
-            android:textColor="@color/on_surface_variant"
+            android:textColor="@color/white"
             android:textSize="14sp"
             android:visibility="gone" />
 
