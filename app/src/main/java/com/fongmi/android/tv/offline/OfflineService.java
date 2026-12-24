@@ -22,7 +22,7 @@ public class OfflineService extends DownloadService {
 
     static final String CHANNEL_ID = "offline_downloads";
     private static final int FOREGROUND_ID = 4101;
-    private static final long UPDATE_INTERVAL_MS = 1000L;
+    private static final long UPDATE_INTERVAL_MS = 3000L;
 
     public OfflineService() {
         super(FOREGROUND_ID, UPDATE_INTERVAL_MS, CHANNEL_ID, R.string.offline_notification_channel, 0);

@@ -152,5 +152,10 @@
     <string name="offline_status_downloading_size">Downloading %1$d%% · %2$s / %3$s</string>
     <string name="offline_status_downloading">Downloading %1$d%% · %2$s</string>
     <string name="offline_status_downloading_unknown">Downloading %1$d%%</string>
+    <string name="offline_status_downloading_bytes">Downloading · %1$s</string>
+    <string name="offline_status_downloading_waiting">Downloading…</string>
     <string name="offline_notification_channel">Offline downloads</string>
+    <string name="offline_rewind">Rewind 5 seconds</string>
+    <string name="offline_play_pause">Play or pause</string>
+    <string name="offline_forward">Forward 5 seconds</string>
 </resources>

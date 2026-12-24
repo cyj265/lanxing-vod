@@ -22,6 +22,7 @@ import com.fongmi.android.tv.utils.Task;
 import com.github.catvod.utils.Prefers;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -37,9 +38,15 @@ public final class OfflineManager {
     private static final long SPACE_CHECK_INTERVAL_MS = 3000;
 
     private static final Set<String> REFRESH_ATTEMPTED = ConcurrentHashMap.newKeySet();
+    private static final Set<Runnable> UI_LISTENERS = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private static long lastSpaceCheck;
 
     private static final DownloadManager.Listener LISTENER = new DownloadManager.Listener() {
+        @Override
+        public void onDownloadsPausedChanged(DownloadManager manager, boolean downloadsPaused) {
+            notifyUi();
+        }
+
         @Override
         public void onDownloadChanged(DownloadManager manager, Download download, @Nullable Exception finalException) {
             long now = SystemClock.elapsedRealtime();
@@ -54,6 +61,17 @@ public final class OfflineManager {
             if (download.state == Download.STATE_FAILED && isAuthFailure(finalException) && REFRESH_ATTEMPTED.add(download.request.id)) {
                 refreshAndRetry(download.request);
             }
+            notifyUi();
+        }
+
+        @Override
+        public void onDownloadRemoved(DownloadManager manager, Download download) {
+            notifyUi();
+        }
+
+        @Override
+        public void onIdle(DownloadManager manager) {
+            notifyUi();
         }
     };
 
@@ -71,6 +89,28 @@ public final class OfflineManager {
 
     public static DownloadManager.Listener listener() {
         return LISTENER;
+    }
+
+    /** 页面可见时订阅下载事件，空闲时零轮询；事件回调统一切回主线程 */
+    public static void addUiListener(Runnable listener) {
+        if (listener != null) UI_LISTENERS.add(listener);
+    }
+
+    public static void removeUiListener(Runnable listener) {
+        if (listener != null) UI_LISTENERS.remove(listener);
+    }
+
+    private static void notifyUi() {
+        if (UI_LISTENERS.isEmpty()) return;
+        App.post(() -> {
+            for (Runnable listener : UI_LISTENERS) {
+                try {
+                    listener.run();
+                } catch (Throwable e) {
+                    AppLog.e(e);
+                }
+            }
+        });
     }
 
     public static boolean isPaused() {

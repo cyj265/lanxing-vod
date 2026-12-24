@@ -31,13 +31,15 @@ public class OfflineActivity extends BaseActivity implements OfflineAdapter.OnCl
     private boolean resumed;
     private boolean loading;
 
-    private final Runnable refresher = new Runnable() {
-        @Override
-        public void run() {
-            if (!resumed) return;
-            load();
-            App.post(this, 800);
-        }
+    /** 仅在有进行中任务时作为兜底轮询；下载事件由 OfflineManager 的监听器实时驱动 */
+    private final Runnable refresher = () -> {
+        if (resumed) load();
+    };
+
+    private final Runnable onDownloadEvent = () -> {
+        if (!resumed) return;
+        App.removeCallbacks(refresher);
+        load();
     };
 
     public static void start(Context context) {
@@ -71,12 +73,14 @@ public class OfflineActivity extends BaseActivity implements OfflineAdapter.OnCl
     protected void onResume() {
         super.onResume();
         resumed = true;
-        App.post(refresher, 0);
+        OfflineManager.addUiListener(onDownloadEvent);
+        load();
     }
 
     @Override
     protected void onPause() {
         resumed = false;
+        OfflineManager.removeUiListener(onDownloadEvent);
         App.removeCallbacks(refresher);
         super.onPause();
     }
@@ -98,15 +102,19 @@ public class OfflineActivity extends BaseActivity implements OfflineAdapter.OnCl
     private void render(List<OfflineItem> items, long bytes) {
         mAdapter.setItems(items);
         boolean empty = items.isEmpty();
+        boolean active = mAdapter.hasActive();
         mBinding.empty.setVisibility(empty ? View.VISIBLE : View.GONE);
         mBinding.recycler.setVisibility(empty ? View.GONE : View.VISIBLE);
-        mBinding.toggleAll.setVisibility(empty ? View.GONE : View.VISIBLE);
+        // 仅存在已完成/失败任务时没有可暂停/继续的对象，隐藏批量按钮；已暂停任务仍需显示「全部继续」
+        mBinding.toggleAll.setVisibility(mAdapter.hasToggleable() ? View.VISIBLE : View.GONE);
         boolean paused = OfflineManager.isPaused();
         mBinding.toggleAll.setText(paused ? R.string.offline_resume_all : R.string.offline_pause_all);
         StringBuilder summary = new StringBuilder(ResUtilSummary(bytes, items.size()));
         if (OfflineManager.isTimedOut()) summary.append('\n').append(getString(R.string.offline_timeout_hint));
         else if (OfflineManager.isLowSpace()) summary.append('\n').append(getString(R.string.offline_low_space_hint));
         mBinding.summary.setText(summary);
+        App.removeCallbacks(refresher);
+        if (resumed && active) App.post(refresher, 1500);
     }
 
     private String ResUtilSummary(long bytes, int count) {

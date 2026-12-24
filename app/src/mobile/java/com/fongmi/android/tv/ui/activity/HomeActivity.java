@@ -249,16 +249,17 @@ public class HomeActivity extends BaseActivity {
         int primary = ContextCompat.getColor(this, R.color.primary);
         int normal = ContextCompat.getColor(this, R.color.on_surface_variant);
         setTab(mBinding.tabVod, mBinding.iconVod, mBinding.textVod, mSelected == TAB_VOD, primary, normal);
+        setTab(mBinding.tabLive, mBinding.iconLive, mBinding.textLive, false, primary, normal);
         setTab(mBinding.tabHistory, mBinding.iconHistory, mBinding.textHistory, mSelected == TAB_HISTORY, primary, normal);
+        setTab(mBinding.tabOffline, mBinding.iconOffline, mBinding.textOffline, false, primary, normal);
         setTab(mBinding.tabSetting, mBinding.iconSetting, mBinding.textSetting, mSelected == TAB_SETTING, primary, normal);
-        mBinding.iconOffline.setColorFilter(normal, PorterDuff.Mode.SRC_IN);
-        mBinding.textOffline.setTextColor(normal);
     }
 
     private void setTab(LinearLayout tab, ImageView icon, TextView text, boolean selected, int primary, int normal) {
         int color = selected ? primary : normal;
         icon.setColorFilter(color, PorterDuff.Mode.SRC_IN);
         text.setTextColor(color);
+        tab.setBackgroundResource(selected ? R.drawable.bg_nav_selected : 0);
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)

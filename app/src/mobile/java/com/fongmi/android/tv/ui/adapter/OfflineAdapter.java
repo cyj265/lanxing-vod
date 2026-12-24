@@ -57,6 +57,15 @@ public class OfflineAdapter extends RecyclerView.Adapter<OfflineAdapter.ViewHold
         return false;
     }
 
+    /** 是否存在可暂停或可继续的任务；仅已完成/失败/移除中的任务不提供批量按钮 */
+    public boolean hasToggleable() {
+        for (OfflineItem item : items) {
+            if (item.isCompleted() || item.isFailed() || item.getState() == Download.STATE_REMOVING) continue;
+            return true;
+        }
+        return false;
+    }
+
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -73,7 +82,9 @@ public class OfflineAdapter extends RecyclerView.Adapter<OfflineAdapter.ViewHold
         boolean completed = item.isCompleted();
         holder.binding.play.setVisibility(completed ? android.view.View.VISIBLE : android.view.View.GONE);
         holder.binding.progress.setVisibility(completed ? android.view.View.GONE : android.view.View.VISIBLE);
-        holder.binding.progress.setProgressCompat(item.getProgressPercent(), false);
+        int percent = item.getProgressPercent();
+        holder.binding.progress.setIndeterminate(percent < 0);
+        if (percent >= 0) holder.binding.progress.setProgressCompat(percent, false);
         holder.binding.status.setText(statusText(context, item));
         ImgUtil.load(video.getVodName(), video.getVodPic(), holder.binding.image);
         holder.binding.play.setOnClickListener(v -> {
@@ -99,8 +110,9 @@ public class OfflineAdapter extends RecyclerView.Adapter<OfflineAdapter.ViewHold
         if (item.getContentLength() > 0) {
             return ResUtil.getString(R.string.offline_status_downloading_size, percent, size(item.getBytesDownloaded()), size(item.getContentLength()));
         }
-        if (item.getBytesDownloaded() > 0) return ResUtil.getString(R.string.offline_status_downloading, percent, size(item.getBytesDownloaded()));
-        return ResUtil.getString(R.string.offline_status_downloading_unknown, percent);
+        if (percent >= 0) return ResUtil.getString(R.string.offline_status_downloading, percent, size(item.getBytesDownloaded()));
+        if (item.getBytesDownloaded() > 0) return ResUtil.getString(R.string.offline_status_downloading_bytes, size(item.getBytesDownloaded()));
+        return ResUtil.getString(R.string.offline_status_downloading_waiting);
     }
 
     private static String size(long bytes) {

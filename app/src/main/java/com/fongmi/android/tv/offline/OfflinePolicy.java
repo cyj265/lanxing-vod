@@ -70,4 +70,15 @@ public final class OfflinePolicy {
     public static boolean isAuthFailure(int httpCode) {
         return httpCode == 401 || httpCode == 403 || httpCode == 410;
     }
+
+    /**
+     * 进度百分比：HLS 分段下载的 Media3 percentDownloaded 会在播放列表刷新过程中先跳到 1.0，
+     * 且 contentLength 可能为 -1（未知总长），故仅当总长已知时按已下载字节/总长计算并封顶 99%；
+     * 总长未知时返回 -1 表示进度不确定（UI 显示不确定进度条 + 已下载字节），仅完成态返回 100%。
+     */
+    public static int progressPercent(boolean completed, long bytesDownloaded, long contentLength) {
+        if (completed) return 100;
+        if (contentLength > 0) return (int) Math.max(0, Math.min(99, Math.max(0, bytesDownloaded) * 100.0 / contentLength));
+        return -1;
+    }
 }

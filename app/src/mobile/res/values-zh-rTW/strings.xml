@@ -143,5 +143,10 @@
     <string name="offline_status_downloading_size">下載中 %1$d%% · %2$s / %3$s</string>
     <string name="offline_status_downloading">下載中 %1$d%% · %2$s</string>
     <string name="offline_status_downloading_unknown">下載中 %1$d%%</string>
+    <string name="offline_status_downloading_bytes">下載中 · %1$s</string>
+    <string name="offline_status_downloading_waiting">下載中…</string>
     <string name="offline_notification_channel">離線下載</string>
+    <string name="offline_rewind">快退 5 秒</string>
+    <string name="offline_play_pause">播放或暫停</string>
+    <string name="offline_forward">快進 5 秒</string>
 </resources>

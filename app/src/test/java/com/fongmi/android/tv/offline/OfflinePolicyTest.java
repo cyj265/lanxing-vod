@@ -73,4 +73,18 @@ public class OfflinePolicyTest {
         assertEquals("剧名 · 第01集", parsed.getDisplayTitle());
         assertNull(OfflineVideo.from("not-json"));
     }
+
+    @Test
+    public void progressUsesBytesAndNeverFillsBeforeCompletion() {
+        // HLS 场景：按已下载字节/已知总长计算，media3 分段百分比不参与显示
+        assertEquals(4, OfflinePolicy.progressPercent(false, 80L * 1024 * 1024, 1700L * 1024 * 1024));
+        assertEquals(88, OfflinePolicy.progressPercent(false, 1500L * 1024 * 1024, 1700L * 1024 * 1024));
+        // 已下载字节等于或超过当前已知总长时，非完成态最多 99%
+        assertEquals(99, OfflinePolicy.progressPercent(false, 1700L * 1024 * 1024, 1700L * 1024 * 1024));
+        assertEquals(99, OfflinePolicy.progressPercent(false, 1800L * 1024 * 1024, 1700L * 1024 * 1024));
+        // 总长未知（contentLength = -1 或 0）返回 -1，UI 显示不确定进度条，不臆造百分比
+        assertEquals(-1, OfflinePolicy.progressPercent(false, 250L * 1024 * 1024, -1));
+        assertEquals(-1, OfflinePolicy.progressPercent(false, 0L, 0L));
+        assertEquals(100, OfflinePolicy.progressPercent(true, 0L, -1));
+    }
 }

@@ -11,7 +11,6 @@ public final class OfflineItem {
     private final long contentLength;
     private final int failureReason;
     private final int stopReason;
-    private final float percentDownloaded;
     private final long updateTimeMs;
 
     private OfflineItem(OfflineVideo video, Download download) {
@@ -21,7 +20,6 @@ public final class OfflineItem {
         this.contentLength = download.contentLength;
         this.failureReason = download.failureReason;
         this.stopReason = download.stopReason;
-        this.percentDownloaded = download.getPercentDownloaded();
         this.updateTimeMs = download.updateTimeMs;
     }
 
@@ -75,10 +73,8 @@ public final class OfflineItem {
         return state == Download.STATE_STOPPED;
     }
 
+    /** 总长未知时返回 -1，表示应使用不确定进度条 */
     public int getProgressPercent() {
-        if (isCompleted()) return 100;
-        if (percentDownloaded >= 0f) return Math.max(0, Math.min(100, Math.round(percentDownloaded * 100f)));
-        if (contentLength > 0) return (int) Math.max(0, Math.min(100, bytesDownloaded * 100 / contentLength));
-        return 0;
+        return OfflinePolicy.progressPercent(isCompleted(), bytesDownloaded, contentLength);
     }
 }

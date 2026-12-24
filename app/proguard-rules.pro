@@ -6,6 +6,9 @@
 
 # Gson
 -keep class com.google.gson.** { *; }
+-keepclassmembers,allowobfuscation class com.fongmi.android.tv.offline.OfflineVideo {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
 
 # SimpleXML
 -keep interface org.simpleframework.xml.core.Label { public *; }
