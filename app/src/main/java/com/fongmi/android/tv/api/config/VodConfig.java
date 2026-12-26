@@ -3,6 +3,7 @@ package com.fongmi.android.tv.api.config;
 import android.text.TextUtils;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.Decoder;
 import com.fongmi.android.tv.api.loader.BaseLoader;
 import com.fongmi.android.tv.bean.Config;
@@ -14,10 +15,14 @@ import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.impl.Callback;
 import com.fongmi.android.tv.server.Server;
+import com.fongmi.android.tv.utils.AppLog;
+import com.fongmi.android.tv.utils.Notify;
+import com.fongmi.android.tv.utils.Task;
 import com.fongmi.android.tv.utils.UrlUtil;
 import com.github.catvod.bean.Doh;
 import com.github.catvod.bean.Header;
 import com.github.catvod.bean.Proxy;
+import com.github.catvod.net.OkHttp;
 import com.github.catvod.utils.Json;
 import com.google.gson.JsonObject;
 
@@ -25,13 +30,20 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 public class VodConfig extends BaseConfig {
 
     private static final String TAG = VodConfig.class.getSimpleName();
+    private static final long CONFIG_CACHE_TTL_MS = TimeUnit.MINUTES.toMillis(3);
+    private static final Object SWITCH_LOCK = new Object();
+    private static final Map<String, JsonCache> JSON_CACHE = new ConcurrentHashMap<>();
 
+    private final AtomicInteger switchGen = new AtomicInteger(0);
     private Site home;
     private String wall;
     private Parse parse;
@@ -66,8 +78,62 @@ public class VodConfig extends BaseConfig {
         return !get().getParses().isEmpty();
     }
 
+    /**
+     * 串行化配置切换。
+     * <p>
+     * 搜索页「恢复原配置」与「加载目标配置」曾并发改写同一单例，轻则站点初始化失败、
+     * 重则进详情页后取错站点的详情。统一走 Task.executeSerial 并以代次丢弃过期任务，
+     * 保证最后发起的切换胜出。
+     */
     public static void load(Config config, Callback callback) {
-        get().clear().config(config).load(callback);
+        int gen = get().switchGen.incrementAndGet();
+        callback.start();
+        Task.executeSerial(() -> {
+            if (gen != get().switchGen.get()) return;
+            VodConfig instance = get();
+            try {
+                synchronized (SWITCH_LOCK) {
+                    instance.clear().config(config);
+                    Server.get().start();
+                    OkHttp.cancel(TAG);
+                    instance.load(config);
+                }
+                config.update();
+                invalidateCache(UrlUtil.convert(config.getUrl()));
+                App.post(() -> Notify.show(config.getNotice()));
+                App.post(callback::success);
+            } catch (Throwable e) {
+                AppLog.e(e);
+                if (instance.isCanceled(e)) return;
+                if (gen != get().switchGen.get()) return;
+                if (TextUtils.isEmpty(config.getUrl())) App.post(() -> callback.error(""));
+                else App.post(() -> callback.error(Notify.getError(R.string.error_config_get, e)));
+            } finally {
+                if (gen == get().switchGen.get()) instance.postEvent();
+            }
+        });
+    }
+
+    @Override
+    public void load(Callback callback) {
+        load(getConfig(), callback);
+    }
+
+    /** 无回调的后台恢复，用于从详情页返回搜索页时还原搜索前的线路 */
+    public static void restore(Config config) {
+        if (config == null || TextUtils.isEmpty(config.getUrl())) return;
+        int gen = get().switchGen.incrementAndGet();
+        Task.executeSerial(() -> {
+            if (gen != get().switchGen.get()) return;
+            try {
+                get().loadForSearch(config, TAG);
+            } catch (Throwable ignored) {
+            }
+        });
+    }
+
+    private static void invalidateCache(String url) {
+        if (!TextUtils.isEmpty(url)) JSON_CACHE.remove(url);
     }
 
     public VodConfig init() {
@@ -103,22 +169,24 @@ public class VodConfig extends BaseConfig {
      * 这里完整走与正常 VodConfig 相同的 checkJson -> parseConfig 链，
      * 但不发 ConfigEvent、不更新时间，搜索结束再恢复原 Config。
      */
-    public synchronized void loadForSearch(Config config, String tag) throws Throwable {
-        ads = null;
-        doh = null;
-        home = null;
-        wall = null;
-        parse = null;
-        sites = null;
-        flags = null;
-        rules = null;
-        parses = null;
-        BaseLoader.get().clearSync();
-        RuleConfig.get().invalidate();
-        this.config = config;
-        Server.get().start();
-        String json = Decoder.getJson(UrlUtil.convert(config.getUrl()), tag);
-        checkJson(config, Json.parse(json).getAsJsonObject());
+    public void loadForSearch(Config config, String tag) throws Throwable {
+        synchronized (SWITCH_LOCK) {
+            ads = null;
+            doh = null;
+            home = null;
+            wall = null;
+            parse = null;
+            sites = null;
+            flags = null;
+            rules = null;
+            parses = null;
+            BaseLoader.get().clearSync();
+            RuleConfig.get().invalidate();
+            this.config = config;
+            Server.get().start();
+            String json = getConfigJson(UrlUtil.convert(config.getUrl()), tag, false);
+            checkJson(config, Json.parse(json).getAsJsonObject());
+        }
     }
 
     @Override
@@ -139,8 +207,25 @@ public class VodConfig extends BaseConfig {
 
     @Override
     protected void load(Config config) throws Throwable {
-        String json = Decoder.getJson(UrlUtil.convert(config.getUrl()), TAG);
-        checkJson(config, Json.parse(json).getAsJsonObject());
+        synchronized (SWITCH_LOCK) {
+            String json = getConfigJson(UrlUtil.convert(config.getUrl()), TAG, true);
+            checkJson(config, Json.parse(json).getAsJsonObject());
+        }
+    }
+
+    private String getConfigJson(String url, String tag, boolean refresh) throws Exception {
+        if (!refresh) {
+            JsonCache cached = JSON_CACHE.get(url);
+            if (cached != null && System.currentTimeMillis() - cached.time() < CONFIG_CACHE_TTL_MS) {
+                return cached.json();
+            }
+        }
+        String json = Decoder.getJson(url, tag);
+        JSON_CACHE.put(url, new JsonCache(json, System.currentTimeMillis()));
+        return json;
+    }
+
+    private record JsonCache(String json, long time) {
     }
 
     @Override

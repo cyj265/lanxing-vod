@@ -420,8 +420,10 @@ public class VodPlaybackController {
     }
 
     private void detailEmpty(boolean shouldFinish) {
-        if (host.isFromCollect() || shouldFinish) host.finishVod();
-        else showDetailFallback();
+        // 过去只要来自搜索页或站点返回错误 msg 就直接 finishVod()，
+        // 用户看到的是「详情页闪一下立刻退回搜索列表」。现在统一保留详情页，
+        // 由 showDetailFallback 渲染空态/自动换源，并提供返回入口。
+        showDetailFallback();
     }
 
     private void showDetailFallback() {

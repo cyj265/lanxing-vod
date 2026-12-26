@@ -11,7 +11,6 @@ import com.fongmi.android.tv.utils.Task;
 import com.github.catvod.net.OkHttp;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletionService;
 import java.util.concurrent.ExecutorCompletionService;
@@ -43,7 +42,8 @@ public final class MultiConfigSearchEngine {
     private volatile ExecutorService sitePool;
     private volatile Future<?> worker;
     private volatile boolean running;
-    private volatile Runnable afterStop;
+    /** 只保留最近一次点击回调，避免 stop/start 互相覆盖或重复执行 */
+    private volatile Runnable pendingAction;
 
     public synchronized void start(List<Config> configs, String keyword, Callback callback) {
         stop(null);
@@ -96,15 +96,13 @@ public final class MultiConfigSearchEngine {
                     }
                 }
             } finally {
-                restore(original);
-                Runnable next;
+                // 搜索自然结束时才恢复原配置；点击跳转已停止搜索，恢复交给
+                // CollectFragment 返回时执行，避免与「加载目标配置」争抢全局单例。
+                if (current == token.get()) restoreAsync(current, original);
                 synchronized (MultiConfigSearchEngine.this) {
-                    running = false;
-                    next = afterStop;
-                    afterStop = null;
+                    if (current == token.get()) running = false;
                 }
                 if (alive(current)) App.post(callback::onFinish);
-                if (next != null) App.post(next);
             }
         });
     }
@@ -114,23 +112,25 @@ public final class MultiConfigSearchEngine {
     }
 
     /**
-     * 停止搜索并等内部 finally 把原 Config/Spider 恢复后再执行 after。
-     * 点击搜索结果时必须走这里，避免“恢复旧 Spider”和“加载目标 Config”并发打架。
+     * 停止搜索并立即调度最近一次 after。
+     * <p>
+     * 不再等 worker finally 里的同步 restore：过去 restore 含配置 JSON 网络请求与
+     * spider 重建，点击后常常卡住数秒，且旧 worker 的 finally 会把新 worker 的
+     * running 标志清掉、把 afterStop 覆盖或吞掉，表现为「点了没反应」。
      */
     public synchronized void stop(Runnable after) {
         token.incrementAndGet();
-        afterStop = after;
+        if (after != null) pendingAction = after;
+        Runnable next = pendingAction;
+        pendingAction = null;
         OkHttp.cancel(TAG);
+        OkHttp.cancel(RESTORE_TAG);
 
         ExecutorService pool = sitePool;
         sitePool = null;
         if (pool != null) pool.shutdownNow();
 
-        if (!running && afterStop != null) {
-            Runnable next = afterStop;
-            afterStop = null;
-            App.post(next);
-        }
+        if (next != null) App.post(next);
     }
 
     private boolean alive(int current) {
@@ -210,11 +210,14 @@ public final class MultiConfigSearchEngine {
     private record SearchBatch(Site site, Result result) {
     }
 
-    private void restore(Config original) {
+    private void restoreAsync(int current, Config original) {
         if (original == null || original.getUrl().isEmpty()) return;
-        try {
-            VodConfig.get().loadForSearch(original, RESTORE_TAG);
-        } catch (Throwable ignored) {
-        }
+        Task.submit(() -> {
+            if (current != token.get()) return;
+            try {
+                VodConfig.get().loadForSearch(original, RESTORE_TAG);
+            } catch (Throwable ignored) {
+            }
+        });
     }
 }

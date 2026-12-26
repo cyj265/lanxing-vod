@@ -51,7 +51,7 @@ public class VideoViewModel extends SiteViewModel {
     public void detailContent(String key, String id) {
         requestTasks.execute(
                 TaskType.DETAIL,
-                Constant.TIMEOUT_VOD,
+                Constant.TIMEOUT_DETAIL,
                 () -> new VodDetailResult(key, id, SiteApi.detailContent(key, id)),
                 detail::postValue,
                 error -> detail.postValue(new VodDetailResult(key, id, handleError(error))));

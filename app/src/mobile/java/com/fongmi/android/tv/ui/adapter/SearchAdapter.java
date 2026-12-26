@@ -56,7 +56,12 @@ public class SearchAdapter extends BaseDiffAdapter<Vod, SearchAdapter.ViewHolder
         holder.binding.remark.setText(item.getRemarks());
         holder.binding.site.setVisibility(item.getSiteVisible());
         holder.binding.remark.setVisibility(item.getRemarkVisible());
-        holder.binding.getRoot().setOnClickListener(v -> listener.onItemClick(item));
+        // 流式结果会频繁 diff/重排，点击时按实时位置取数据，防止错点或越界
+        holder.binding.getRoot().setOnClickListener(v -> {
+            int current = holder.getBindingAdapterPosition();
+            if (current == RecyclerView.NO_POSITION) return;
+            listener.onItemClick(getItem(current));
+        });
         ImgUtil.load(item.getName(), item.getPic(), holder.binding.image);
     }
 

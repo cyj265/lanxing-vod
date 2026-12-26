@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.ui.fragment;
 
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.Menu;
@@ -17,6 +18,7 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
+import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Collect;
 import com.fongmi.android.tv.bean.Config;
@@ -57,6 +59,12 @@ public class CollectFragment extends BaseFragment implements
     private MultiConfigSearchEngine mSearch;
     /** 用户是否主动滑过结果列表：没滑过就一直保持顶部，滑过之后不再打扰 */
     private boolean mUserScrolled;
+    /** 进入搜索页时的线路，从详情页返回时用于还原 */
+    private Config mSearchOrigin;
+    private long mLastClickTime;
+    private final List<PendingResult> mPendingResults = new ArrayList<>();
+    private boolean mFlushScheduled;
+    private final Runnable mFlushRunnable = this::flushResults;
 
     private final List<Config> mLines = new ArrayList<>();
     private final Map<Integer, Collect> mCollects = new HashMap<>();
@@ -265,6 +273,7 @@ public class CollectFragment extends BaseFragment implements
     private void startSearch() {
         if (mLines.isEmpty() || getKeyword().isEmpty()) return;
 
+        mSearchOrigin = VodConfig.get().getConfig();
         if (mSearch != null) mSearch.stop();
         mSearch = new MultiConfigSearchEngine();
 
@@ -295,54 +304,88 @@ public class CollectFragment extends BaseFragment implements
 
     private void addSiteResult(Config config, Site site, List<Vod> items) {
         if (items == null || items.isEmpty() || site == null) return;
-
-        Collect group = mCollects.get(config.getId());
-        if (group == null) return;
-
-        boolean total = mExpandableConfigs.contains(config.getId());
-        String childKey = siteLineKey(config, site);
-        boolean childBlocked = total && mBlocked.contains(childKey);
-
-        String keyword = getKeyword();
-
-        if (!childBlocked) {
-            group.getList().addAll(items);
-            SearchRanker.sort(group.getList(), keyword);
-        }
-
-        if (total) {
-            ensureSiteLine(config, site);
-            Collect child = mSiteCollects.get(childKey);
-            if (child != null) {
-                child.getList().addAll(items);
-                SearchRanker.sort(child.getList(), keyword);
+        synchronized (mPendingResults) {
+            mPendingResults.add(new PendingResult(config, site, items));
+            if (!mFlushScheduled) {
+                mFlushScheduled = true;
+                App.post(mFlushRunnable, 200);
             }
         }
+    }
 
-        Collect all = mCollectAdapter.getItem(0);
-        if (!mBlocked.contains(lineKey(config)) && !childBlocked) {
-            all.getList().addAll(items);
-            SearchRanker.sort(all.getList(), keyword);
+    /** 合并短时间内的流式结果：一次排序、一次 Diff 提交、一次回顶，减少点击期布局抖动 */
+    private void flushResults() {
+        List<PendingResult> batch;
+        synchronized (mPendingResults) {
+            if (mPendingResults.isEmpty()) {
+                mFlushScheduled = false;
+                return;
+            }
+            batch = new ArrayList<>(mPendingResults);
+            mPendingResults.clear();
         }
-
-        mSearchAdapter.setKeyword(keyword);
-
-        Collect active = mCollectAdapter.getActivated();
-        String activeKey = active.getSite().getKey();
-
-        if ("all".equals(activeKey)) {
-            if (!mBlocked.contains(lineKey(config)) && !childBlocked) mSearchAdapter.addAll(items);
-        } else if (activeKey.equals(lineKey(config))) {
-            if (!childBlocked) mSearchAdapter.addAll(items);
-        } else if (activeKey.equals(childKey)) {
-            mSearchAdapter.addAll(items);
+        if (mBinding == null || !isAdded()) {
+            mFlushScheduled = false;
+            return;
         }
+        try {
+            String keyword = getKeyword();
+            List<Vod> visible = new ArrayList<>();
+            Collect active = mCollectAdapter.getActivated();
+            String activeKey = active == null ? "all" : active.getSite().getKey();
 
-        // 相关性排序会把高分结果插到位置 0，RecyclerView 为保持可见项会把视图整体下推；
-        // 用户还没自己滑过时，每批结果落地后都拉回顶部。
-        if (!mUserScrolled && mBinding != null) {
-            mBinding.recycler.post(() -> mBinding.recycler.scrollToPosition(0));
+            for (PendingResult entry : batch) {
+                Config config = entry.config();
+                Site site = entry.site();
+                List<Vod> items = entry.items();
+                Collect group = mCollects.get(config.getId());
+                if (group == null) continue;
+
+                boolean total = mExpandableConfigs.contains(config.getId());
+                String childKey = siteLineKey(config, site);
+                boolean childBlocked = total && mBlocked.contains(childKey);
+                boolean lineBlocked = mBlocked.contains(lineKey(config));
+
+                if (!childBlocked) {
+                    group.getList().addAll(items);
+                    SearchRanker.sort(group.getList(), keyword);
+                }
+
+                if (total) {
+                    ensureSiteLine(config, site);
+                    Collect child = mSiteCollects.get(childKey);
+                    if (child != null) {
+                        child.getList().addAll(items);
+                        SearchRanker.sort(child.getList(), keyword);
+                    }
+                }
+
+                Collect all = mCollectAdapter.getItem(0);
+                if (all != null && !lineBlocked && !childBlocked) {
+                    all.getList().addAll(items);
+                    SearchRanker.sort(all.getList(), keyword);
+                }
+
+                if ("all".equals(activeKey)) {
+                    if (!lineBlocked && !childBlocked) visible.addAll(items);
+                } else if (activeKey.equals(lineKey(config))) {
+                    if (!childBlocked) visible.addAll(items);
+                } else if (activeKey.equals(childKey)) {
+                    visible.addAll(items);
+                }
+            }
+
+            if (visible.isEmpty()) return;
+            mSearchAdapter.setKeyword(keyword);
+            mSearchAdapter.addAll(visible);
+            // 相关性排序会把高分结果插到位置 0，用户没自己滑过时拉回顶部
+            if (!mUserScrolled) mBinding.recycler.scrollToPosition(0);
+        } finally {
+            mFlushScheduled = false;
         }
+    }
+
+    private record PendingResult(Config config, Site site, List<Vod> items) {
     }
 
     private void rebuildAll() {
@@ -410,9 +453,22 @@ public class CollectFragment extends BaseFragment implements
 
     @Override
     public void onItemClick(Vod item) {
-        Runnable action = () -> openAfterSearch(item);
+        if (item == null || !isAdded()) return;
+        // 平板同屏条目更密，快速连点/列表重排期间只响应一次有效点击
+        long now = SystemClock.elapsedRealtime();
+        if (now - mLastClickTime < 300) return;
+        mLastClickTime = now;
+        Runnable action = () -> {
+            if (isAdded()) openAfterSearch(item);
+        };
         if (mSearch != null) mSearch.stop(action);
         else action.run();
+    }
+
+    private void restoreOriginConfig() {
+        if (mSearchOrigin == null || TextUtils.isEmpty(mSearchOrigin.getUrl())) return;
+        if (mSearchOrigin.getId() == VodConfig.getCid()) return;
+        VodConfig.restore(mSearchOrigin);
     }
 
     private void openAfterSearch(Vod item) {
@@ -492,14 +548,28 @@ public class CollectFragment extends BaseFragment implements
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        restoreOriginConfig();
+    }
+
+    @Override
     public void onHiddenChanged(boolean hidden) {
         if (hidden) requireActivity().removeMenuProvider(this);
-        else initMenu();
+        else {
+            initMenu();
+            restoreOriginConfig();
+        }
     }
 
     @Override
     public void onDestroyView() {
         if (mSearch != null) mSearch.stop();
+        App.removeCallbacks(mFlushRunnable);
+        synchronized (mPendingResults) {
+            mPendingResults.clear();
+            mFlushScheduled = false;
+        }
         requireActivity().removeMenuProvider(this);
         super.onDestroyView();
     }
