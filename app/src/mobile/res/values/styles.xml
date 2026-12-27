@@ -7,9 +7,13 @@
         <item name="android:windowBackground">@color/bg</item>
         <item name="colorPrimary">@color/primary</item>
         <item name="colorOnPrimary">@color/black</item>
+        <!-- 全局 ripple 加倍：深色海报 + 黑色 scrim 下 10% 默认高光几乎看不出点到了 -->
+        <item name="colorControlHighlight">@color/ripple_highlight</item>
         <item name="colorSurface">@color/surface</item>
         <item name="colorSurfaceVariant">@color/surface_high</item>
         <item name="colorOnSurface">@color/white</item>
+        <!-- 统一所有 Toolbar 标题为纯白，避免动态取色下呈 80% 灰白、弱于正文层级 -->
+        <item name="titleTextColor">@color/white</item>
         <item name="android:textColorPrimary">@color/white</item>
     </style>
 

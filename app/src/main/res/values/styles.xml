@@ -5,12 +5,12 @@
     </style>
 
     <style name="Vod.Grid">
-        <item name="cornerSizeTopLeft">8dp</item>
-        <item name="cornerSizeTopRight">8dp</item>
+        <item name="cornerSizeTopLeft">@dimen/radius_sm</item>
+        <item name="cornerSizeTopRight">@dimen/radius_sm</item>
     </style>
 
     <style name="Vod.Grid.Large">
-        <item name="cornerSize">8dp</item>
+        <item name="cornerSize">@dimen/radius_sm</item>
     </style>
 
     <style name="Vod.Circle">
@@ -19,8 +19,8 @@
     </style>
 
     <style name="Vod.List">
-        <item name="cornerSizeTopLeft">8dp</item>
-        <item name="cornerSizeBottomLeft">8dp</item>
+        <item name="cornerSizeTopLeft">@dimen/radius_xs</item>
+        <item name="cornerSizeBottomLeft">@dimen/radius_xs</item>
     </style>
 
     <style name="Player">

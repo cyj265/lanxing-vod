@@ -3,6 +3,7 @@ package com.fongmi.android.tv.ui.custom;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -34,6 +35,10 @@ public class GlassDrawable extends Drawable {
 
     private static final int SCALE = 4;
     private static final float BLUR_RADIUS_DP = 52f;
+    /** 玻璃壳圆角统一取 @dimen/radius_lg，与模糊半径分离 */
+    private static final int SHADE_COLOR = 0x08000000;
+    /** 高光/暗带两端渐隐范围，避免平截亮线在亮壁纸上显出硬边 */
+    private static final float EDGE_FADE_DP = 18f;
 
     /**
      * 玻璃背景背后的内容变化并不频繁，没必要跟着 60fps 重绘整棵内容树。
@@ -55,6 +60,7 @@ public class GlassDrawable extends Drawable {
     private final Choreographer mChoreographer;
     private final Choreographer.FrameCallback mFrame;
     private final float mRadiusPx;
+    private final float mCornerRadiusPx;
     private final boolean mV31;
 
     private Bitmap mCache;
@@ -78,6 +84,7 @@ public class GlassDrawable extends Drawable {
         mContentLoc = new int[2];
         mSelfLoc = new int[2];
         mRadiusPx = dp(BLUR_RADIUS_DP);
+        mCornerRadiusPx = mContent.getResources().getDimension(R.dimen.radius_lg);
         mV31 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
         if (mV31) initV31();
         mChoreographer = Choreographer.getInstance();
@@ -149,7 +156,7 @@ public class GlassDrawable extends Drawable {
         canvas.save();
         mClipRectF.set(b.left, b.top, b.right, b.bottom);
         mClipPath.rewind();
-        mClipPath.addRoundRect(mClipRectF, mRadiusPx, mRadiusPx, Path.Direction.CW);
+        mClipPath.addRoundRect(mClipRectF, mCornerRadiusPx, mCornerRadiusPx, Path.Direction.CW);
         canvas.clipPath(mClipPath);
         if (mV31) {
             drawV31(canvas, b);
@@ -206,28 +213,58 @@ public class GlassDrawable extends Drawable {
         canvas.drawBitmap(mCache, src, b, mPaint);
     }
 
-    /** 玻璃质感层：半透明底色 + 顶部高光线 + 圆角描边。 */
+    /**
+     * 玻璃质感层：半透明底色 + 两端渐隐的柔和受光高光 + 下缘轻暗带 + 极淡圆角描边。
+     * 高光不再是一条平截亮线，而是沿胶囊轴向由透明渐入渐出，与暗色玻璃及任意主题色融合。
+     */
     private void drawGlassLayer(Canvas canvas, Rect b) {
         mGlassRectF.set(b.left, b.top, b.right, b.bottom);
-        canvas.drawRoundRect(mGlassRectF, mRadiusPx, mRadiusPx, mGlassPaint);
+        canvas.drawRoundRect(mGlassRectF, mCornerRadiusPx, mCornerRadiusPx, mGlassPaint);
 
-        mHighlightRectF.set(b.left + dp(4), b.top + dp(1), b.right - dp(4), b.top + dp(3));
+        boolean vertical = b.height() > b.width();
+        float fade = dp(EDGE_FADE_DP);
+        float edge = dp(1.5f);
+        float thick = dp(2f);
+        int hairline = ResUtil.getColor(R.color.glass_hairline);
         mLinePaint.setStyle(Paint.Style.FILL);
-        mLinePaint.setColor(ResUtil.getColor(R.color.glass_hairline));
-        canvas.drawRoundRect(mHighlightRectF, dp(1.5f), dp(1.5f), mLinePaint);
+        mLinePaint.setAlpha(0xFF);
+        mLinePaint.setShader(null);
 
+        if (vertical) {
+            // 侧边 Rail：高光沿左缘、厚度暗带沿右缘（轴向随导航形态旋转）
+            mHighlightRectF.set(b.left + dp(1), b.top + fade, b.left + edge + dp(1), b.bottom - fade);
+            mLinePaint.setShader(new LinearGradient(0, mHighlightRectF.top, 0, mHighlightRectF.bottom,
+                    new int[]{Color.TRANSPARENT, hairline, Color.TRANSPARENT}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+        } else {
+            mHighlightRectF.set(b.left + fade, b.top + dp(1), b.right - fade, b.top + edge + dp(1));
+            mLinePaint.setShader(new LinearGradient(mHighlightRectF.left, 0, mHighlightRectF.right, 0,
+                    new int[]{Color.TRANSPARENT, hairline, Color.TRANSPARENT}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+        }
+        canvas.drawRoundRect(mHighlightRectF, dp(1f), dp(1f), mLinePaint);
+
+        // 与高光同轴向的极弱暗带，构成「亮侧受光、暗侧显厚」的厚度感，不压出额外色相
+        if (vertical) mStrokeRectF.set(b.right - dp(4), b.top + fade, b.right - dp(1), b.bottom - fade);
+        else mStrokeRectF.set(b.left + fade, b.bottom - dp(4), b.right - fade, b.bottom - dp(1));
+        mLinePaint.setShader(null);
+        if (vertical) mLinePaint.setShader(new LinearGradient(0, mStrokeRectF.top, 0, mStrokeRectF.bottom,
+                new int[]{Color.TRANSPARENT, SHADE_COLOR, Color.TRANSPARENT}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+        else mLinePaint.setShader(new LinearGradient(mStrokeRectF.left, 0, mStrokeRectF.right, 0,
+                new int[]{Color.TRANSPARENT, SHADE_COLOR, Color.TRANSPARENT}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(mStrokeRectF, thick, thick, mLinePaint);
+
+        mLinePaint.setShader(null);
         mStrokeRectF.set(b.left + dp(0.5f), b.top + dp(0.5f), b.right - dp(0.5f), b.bottom - dp(0.5f));
         mLinePaint.setStyle(Paint.Style.STROKE);
         mLinePaint.setStrokeWidth(dp(1));
         mLinePaint.setColor(ResUtil.getColor(R.color.glass_stroke));
-        canvas.drawRoundRect(mStrokeRectF, mRadiusPx, mRadiusPx, mLinePaint);
+        canvas.drawRoundRect(mStrokeRectF, mCornerRadiusPx, mCornerRadiusPx, mLinePaint);
     }
 
     @Override
     public void getOutline(@NonNull Outline outline) {
         Rect b = getBounds();
         if (b.isEmpty()) return;
-        outline.setRoundRect(b, mRadiusPx);
+        outline.setRoundRect(b, mCornerRadiusPx);
     }
 
     @Override

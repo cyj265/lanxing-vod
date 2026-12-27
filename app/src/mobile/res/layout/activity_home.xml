@@ -2,175 +2,235 @@
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:fitsSystemWindows="true">
+    android:layout_height="match_parent">
 
     <androidx.fragment.app.FragmentContainerView
         android:id="@+id/container"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <!-- 悬浮玻璃胶囊：五 Tab 等宽均分，留出呼吸间距，新增缓存后不拥挤 -->
-    <LinearLayout
-        android:id="@+id/nav_bottom"
+    <!-- 顶/底渐变遮罩：不拦截触摸，仅统一明暗层次与对比度 -->
+    <View
+        android:id="@+id/topScrim"
         android:layout_width="match_parent"
-        android:layout_height="68dp"
+        android:layout_height="150dp"
+        android:layout_alignParentTop="true"
+        android:background="@drawable/bg_home_top_scrim"
+        android:clickable="false"
+        android:focusable="false" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="160dp"
         android:layout_alignParentBottom="true"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp"
+        android:background="@drawable/bg_home_bottom_scrim"
+        android:clickable="false"
+        android:focusable="false" />
+
+    <!-- 底部导航组：胶囊 + 搜索圆钮成组居中，宽度按屏幕与可见 Tab 数自适应，不铺满全屏 -->
+    <LinearLayout
+        android:id="@+id/nav_bar_group"
+        android:layout_width="wrap_content"
+        android:layout_height="64dp"
+        android:layout_alignParentBottom="true"
+        android:layout_centerHorizontal="true"
         android:layout_marginBottom="12dp"
-        android:background="@android:color/transparent"
-        android:elevation="12dp"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp">
+        android:orientation="horizontal">
 
-        <LinearLayout
-            android:id="@+id/tab_vod"
-            android:layout_width="0dp"
+        <!-- 悬浮玻璃胶囊：选中指示与玻璃材质分离，胶囊由 HomeActivity 做位移与轻回弹 -->
+        <RelativeLayout
+            android:id="@+id/nav_bottom"
+            android:layout_width="280dp"
+            android:layout_height="64dp"
+            android:background="@android:color/transparent"
+            android:elevation="12dp">
+
+        <View
+            android:id="@+id/nav_pill"
+            android:layout_width="60dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="3dp"
-            android:layout_marginEnd="3dp"
+            android:layout_alignParentStart="true"
             android:layout_marginTop="5dp"
             android:layout_marginBottom="5dp"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
-
-            <ImageView
-                android:id="@+id/icon_vod"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:layout_marginBottom="4dp"
-                android:src="@drawable/ic_nav_vod" />
-
-            <TextView
-                android:id="@+id/text_vod"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/nav_vod"
-                android:textSize="12sp" />
-        </LinearLayout>
+            android:background="@drawable/bg_nav_selected"
+            android:visibility="invisible" />
 
         <LinearLayout
-            android:id="@+id/tab_live"
-            android:layout_width="0dp"
+            android:id="@+id/nav_tabs"
+            android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:layout_marginStart="3dp"
-            android:layout_marginEnd="3dp"
-            android:layout_marginTop="5dp"
-            android:layout_marginBottom="5dp"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
-            android:visibility="gone">
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp">
 
-            <ImageView
-                android:id="@+id/icon_live"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:layout_marginBottom="4dp"
-                android:src="@drawable/ic_nav_live" />
+            <LinearLayout
+                android:id="@+id/tab_vod"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="3dp"
+                android:layout_marginEnd="3dp"
+                android:layout_marginTop="5dp"
+                android:layout_marginBottom="5dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp">
 
-            <TextView
-                android:id="@+id/text_live"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/nav_live"
-                android:textSize="12sp" />
+                <ImageView
+                    android:id="@+id/icon_vod"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginBottom="3dp"
+                    android:src="@drawable/ic_nav_vod" />
+
+                <TextView
+                    android:id="@+id/text_vod"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/nav_vod"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/tab_live"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="3dp"
+                android:layout_marginEnd="3dp"
+                android:layout_marginTop="5dp"
+                android:layout_marginBottom="5dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/icon_live"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginBottom="3dp"
+                    android:src="@drawable/ic_nav_live" />
+
+                <TextView
+                    android:id="@+id/text_live"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/nav_live"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/tab_history"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="3dp"
+                android:layout_marginEnd="3dp"
+                android:layout_marginTop="5dp"
+                android:layout_marginBottom="5dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp">
+
+                <ImageView
+                    android:id="@+id/icon_history"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginBottom="3dp"
+                    android:src="@drawable/ic_nav_history" />
+
+                <TextView
+                    android:id="@+id/text_history"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/nav_history"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/tab_offline"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="3dp"
+                android:layout_marginEnd="3dp"
+                android:layout_marginTop="5dp"
+                android:layout_marginBottom="5dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp">
+
+                <ImageView
+                    android:id="@+id/icon_offline"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginBottom="3dp"
+                    android:src="@drawable/ic_nav_offline" />
+
+                <TextView
+                    android:id="@+id/text_offline"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/nav_offline"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/tab_setting"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="3dp"
+                android:layout_marginEnd="3dp"
+                android:layout_marginTop="5dp"
+                android:layout_marginBottom="5dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp">
+
+                <ImageView
+                    android:id="@+id/icon_setting"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginBottom="3dp"
+                    android:src="@drawable/ic_nav_setting" />
+
+                <TextView
+                    android:id="@+id/text_setting"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/nav_setting"
+                    android:textSize="11sp" />
+            </LinearLayout>
         </LinearLayout>
+        </RelativeLayout>
 
-        <LinearLayout
-            android:id="@+id/tab_history"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="3dp"
-            android:layout_marginEnd="3dp"
-            android:layout_marginTop="5dp"
-            android:layout_marginBottom="5dp"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+        <Space
+            android:layout_width="8dp"
+            android:layout_height="1dp" />
 
-            <ImageView
-                android:id="@+id/icon_history"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:layout_marginBottom="4dp"
-                android:src="@drawable/ic_nav_history" />
+        <!-- 独立圆形搜索按钮：与玻璃胶囊同层材质，形成「胶囊 + 动作圆钮」的精致轮廓 -->
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/nav_search"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:background="@drawable/bg_nav_fab"
+            android:contentDescription="@string/menu_search"
+            android:elevation="12dp"
+            android:foreground="?attr/selectableItemBackgroundBorderless"
+            android:padding="16dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_action_search"
+            app:tint="@color/white" />
 
-            <TextView
-                android:id="@+id/text_history"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/nav_history"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/tab_offline"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="3dp"
-            android:layout_marginEnd="3dp"
-            android:layout_marginTop="5dp"
-            android:layout_marginBottom="5dp"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
-
-            <ImageView
-                android:id="@+id/icon_offline"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:layout_marginBottom="4dp"
-                android:src="@drawable/ic_nav_offline" />
-
-            <TextView
-                android:id="@+id/text_offline"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/nav_offline"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/tab_setting"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="3dp"
-            android:layout_marginEnd="3dp"
-            android:layout_marginTop="5dp"
-            android:layout_marginBottom="5dp"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
-
-            <ImageView
-                android:id="@+id/icon_setting"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:layout_marginBottom="4dp"
-                android:src="@drawable/ic_nav_setting" />
-
-            <TextView
-                android:id="@+id/text_setting"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/nav_setting"
-                android:textSize="12sp" />
-        </LinearLayout>
     </LinearLayout>
 
 </RelativeLayout>

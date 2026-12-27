@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 评分角标：统一 chip 规范（radius_xs + 80% 黑底 + 均衡内边距） -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <corners android:radius="8dp" />
+    <corners android:radius="@dimen/radius_xs" />
     <solid android:color="@color/black_80" />
+    <padding
+        android:bottom="3dp"
+        android:left="6dp"
+        android:right="6dp"
+        android:top="3dp" />
 </shape>

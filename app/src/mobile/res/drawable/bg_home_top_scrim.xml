@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 顶部渐变遮罩：让标题与图标在动态壁纸亮区仍保持可读，并与底部玻璃融合为同一层次 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:endColor="@color/transparent"
+        android:startColor="#99000000"
+        android:type="linear" />
+</shape>

@@ -1,22 +1,32 @@
 package com.fongmi.android.tv.ui.activity;
 
+import android.animation.ObjectAnimator;
 import android.app.PendingIntent;
 import android.app.SearchManager;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.Color;
 import android.graphics.PorterDuff;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.animation.OvershootInterpolator;
+import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.ColorUtils;
 import androidx.core.content.pm.ShortcutInfoCompat;
 import androidx.core.content.pm.ShortcutManagerCompat;
 import androidx.core.graphics.drawable.IconCompat;
 import androidx.core.splashscreen.SplashScreen;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.App;
@@ -42,6 +52,7 @@ import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.custom.FragmentStateManager;
 import com.fongmi.android.tv.ui.custom.GlassDrawable;
 import com.fongmi.android.tv.ui.fragment.HistoryFragment;
+import com.fongmi.android.tv.ui.fragment.OfflineFragment;
 import com.fongmi.android.tv.ui.fragment.SettingAboutFragment;
 import com.fongmi.android.tv.ui.fragment.SettingDanmakuFragment;
 import com.fongmi.android.tv.ui.fragment.SettingDecodeFragment;
@@ -59,6 +70,7 @@ import com.fongmi.android.tv.utils.PermissionUtil;
 import com.fongmi.android.tv.utils.UrlUtil;
 import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.net.OkHttp;
+import com.google.android.material.color.MaterialColors;
 
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
@@ -68,14 +80,33 @@ public class HomeActivity extends BaseActivity {
     private static final int TAB_VOD = 0;
     private static final int TAB_HISTORY = 1;
     private static final int TAB_SETTING = 2;
+    private static final int TAB_OFFLINE = 3;
+    private static final int POS_OFFLINE = 11;
     private static final long UPDATE_CHECK_INTERVAL = 6 * 60 * 60 * 1000L;
 
     private FragmentStateManager mManager;
     private ActivityHomeBinding mBinding;
     private GlassDrawable mGlass;
+    private View mNavPill;
+    private LinearLayout mNavTabs;
     private int orientation;
     private int mSelected = TAB_VOD;
     private boolean navHidden;
+    private boolean mNavReady;
+
+    /** 底栏卡片按压缩放，提供可感知的触摸反馈（不吞点击） */
+    private final View.OnTouchListener mTabTouch = (v, event) -> {
+        switch (event.getAction()) {
+            case MotionEvent.ACTION_DOWN:
+                v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(100).start();
+                break;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                v.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+                break;
+        }
+        return false;
+    };
 
     @Override
     protected ViewBinding getBinding() {
@@ -86,6 +117,11 @@ public class HomeActivity extends BaseActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         checkAction(intent);
+        if (shouldOpenOffline(intent)) change(TAB_OFFLINE);
+    }
+
+    private boolean shouldOpenOffline(Intent intent) {
+        return intent != null && intent.getBooleanExtra(OfflineActivity.EXTRA_OPEN_OFFLINE, false);
     }
 
     @Override
@@ -99,8 +135,24 @@ public class HomeActivity extends BaseActivity {
         orientation = getResources().getConfiguration().orientation;
         mGlass = new GlassDrawable(mBinding.container);
         mBinding.navBottom.setBackground(mGlass);
+        mNavPill = mBinding.navPill;
+        mNavTabs = mBinding.navTabs;
         bindTabs();
+        // 状态栏透明沉浸，仅内容容器按真实 insets 下移，避免顶栏与时间/通知图标重叠
+        ViewCompat.setOnApplyWindowInsetsListener(mBinding.container, (v, insets) -> {
+            int top = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
+            if (v.getPaddingTop() != top) v.setPadding(0, top, 0, 0);
+            return insets;
+        });
+        applyTopScrim();
+        applyNavBarInsets();
         setNavigation();
+        layoutNavBar();
+        mBinding.navBottom.post(() -> {
+            mNavReady = true;
+            layoutNavBar();
+            updateNavPill(false);
+        });
         PermissionUtil.requestNotify(this);
         initFragment(savedInstanceState);
         initConfig();
@@ -110,6 +162,8 @@ public class HomeActivity extends BaseActivity {
     protected void onResume() {
         super.onResume();
         if (mGlass != null) mGlass.setActive(true);
+        layoutNavBar();
+        updateNavPill(false);
         checkUpdateIfNeeded();
     }
 
@@ -131,10 +185,17 @@ public class HomeActivity extends BaseActivity {
     private void bindTabs() {
         mBinding.tabVod.setOnClickListener(v -> change(TAB_VOD));
         mBinding.tabHistory.setOnClickListener(v -> change(TAB_HISTORY));
-        mBinding.tabOffline.setOnClickListener(v -> openOffline());
+        mBinding.tabOffline.setOnClickListener(v -> change(TAB_OFFLINE));
         mBinding.tabSetting.setOnClickListener(v -> change(TAB_SETTING));
         mBinding.tabLive.setOnClickListener(v -> openLive());
         mBinding.tabLive.setOnLongClickListener(this::addShortcut);
+        mBinding.navSearch.setOnClickListener(v -> SearchActivity.start(this));
+        mBinding.navSearch.setOnTouchListener(mTabTouch);
+        mBinding.tabVod.setOnTouchListener(mTabTouch);
+        mBinding.tabHistory.setOnTouchListener(mTabTouch);
+        mBinding.tabOffline.setOnTouchListener(mTabTouch);
+        mBinding.tabSetting.setOnTouchListener(mTabTouch);
+        mBinding.tabLive.setOnTouchListener(mTabTouch);
     }
 
     private void checkAction(Intent intent) {
@@ -169,9 +230,10 @@ public class HomeActivity extends BaseActivity {
             case 8 -> SettingPrivacyFragment.newInstance();
             case 9 -> SettingStorageFragment.newInstance();
             case 10 -> SettingAboutFragment.newInstance();
+            case POS_OFFLINE -> OfflineFragment.newInstance();
             default -> null;
         });
-        if (savedInstanceState == null) change(TAB_VOD);
+        if (savedInstanceState == null) change(shouldOpenOffline(getIntent()) ? TAB_OFFLINE : TAB_VOD);
     }
 
     private void initConfig() {
@@ -207,16 +269,64 @@ public class HomeActivity extends BaseActivity {
 
     private void setNavigation() {
         mBinding.tabLive.setVisibility(LiveConfig.hasUrl() ? View.VISIBLE : View.GONE);
+        layoutNavBar();
         updateNav();
+    }
+
+    /**
+     * 横条形态按可见 Tab 数与屏幕可用宽度计算胶囊宽度并居中，杜绝在宽屏上被拉成一长条；
+     * Rail 形态宽度固定、高度自适应内容。
+     */
+    private void layoutNavBar() {
+        if (isRail() || mBinding == null || mBinding.navBottom == null) return;
+        int count = mBinding.tabLive.getVisibility() == View.VISIBLE ? 5 : 4;
+        int maxWidth = count * (ResUtil.dp2px(68) + ResUtil.dp2px(6)) + ResUtil.dp2px(12);
+        int minWidth = count * (ResUtil.dp2px(54) + ResUtil.dp2px(6)) + ResUtil.dp2px(12);
+        int screen = getResources().getDisplayMetrics().widthPixels;
+        int available = screen - ResUtil.dp2px(24) - ResUtil.dp2px(64);
+        int width = Math.min(maxWidth, Math.max(minWidth, available));
+        width = Math.min(width, Math.max(available, ResUtil.dp2px(220)));
+        ViewGroup.LayoutParams lp = mBinding.navBottom.getLayoutParams();
+        if (lp.width != width) {
+            lp.width = width;
+            mBinding.navBottom.setLayoutParams(lp);
+            updateNavPill(false);
+        }
+    }
+
+    /** 顶部遮罩延伸至状态栏，与沉浸壁纸连续过渡，消除状态栏与内容之间的色带分界 */
+    private void applyTopScrim() {
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        int status = id > 0 ? getResources().getDimensionPixelSize(id) : 0;
+        ViewGroup.LayoutParams lp = mBinding.topScrim.getLayoutParams();
+        lp.height = ResUtil.dp2px(150) + status;
+        mBinding.topScrim.setLayoutParams(lp);
+    }
+
+    /** 底部导航按系统手势/导航栏高度避让，避免圆钮与手势区贴边；Rail 形态不受影响 */
+    private void applyNavBarInsets() {
+        ViewCompat.setOnApplyWindowInsetsListener(mBinding.navBarGroup, (v, insets) -> {
+            if (!isRail()) {
+                int gesture = insets.getInsets(WindowInsetsCompat.Type.systemGestures()).bottom;
+                int nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+                int bottom = Math.max(ResUtil.dp2px(12), Math.max(gesture, nav) + ResUtil.dp2px(8));
+                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+                if (lp.bottomMargin != bottom) {
+                    lp.bottomMargin = bottom;
+                    v.setLayoutParams(lp);
+                }
+            }
+            return insets;
+        });
+    }
+
+    /** 形态由布局档位决定：sw600dp 为左侧 Rail，其余为底部横条 */
+    private boolean isRail() {
+        return mNavTabs != null && mNavTabs.getOrientation() == LinearLayout.VERTICAL;
     }
 
     private boolean openLive() {
         LiveActivity.start(this);
-        return false;
-    }
-
-    private boolean openOffline() {
-        OfflineActivity.start(this);
         return false;
     }
 
@@ -228,38 +338,85 @@ public class HomeActivity extends BaseActivity {
     }
 
     public void change(int position) {
-        if (position == TAB_VOD || position == TAB_HISTORY || position == TAB_SETTING) {
+        if (position == TAB_VOD || position == TAB_HISTORY || position == TAB_SETTING || position == TAB_OFFLINE) {
             mSelected = position;
             updateNav();
         }
         setNavBarVisible(true);
-        mManager.change(position);
+        mManager.change(position == TAB_OFFLINE ? POS_OFFLINE : position);
     }
 
     /** 长列表滚动时收起/展开底部导航；收起只是位移，不改变选中态 */
     public void setNavBarVisible(boolean visible) {
-        if (mBinding == null) return;
+        if (mBinding == null || mBinding.navBarGroup == null) return;
         if (visible == !navHidden) return;
         navHidden = !visible;
-        float distance = mBinding.navBottom.getHeight() + ResUtil.dp2px(12);
-        mBinding.navBottom.animate().translationY(visible ? 0 : distance).setDuration(180).start();
+        float distance = (isRail() ? mBinding.navBarGroup.getWidth() : mBinding.navBarGroup.getHeight()) + ResUtil.dp2px(12);
+        if (isRail()) mBinding.navBarGroup.animate().translationX(visible ? 0 : -distance).setDuration(180).start();
+        else mBinding.navBarGroup.animate().translationY(visible ? 0 : distance).setDuration(180).start();
     }
 
     private void updateNav() {
-        int primary = ContextCompat.getColor(this, R.color.primary);
+        int primary = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary, ContextCompat.getColor(this, R.color.primary));
         int normal = ContextCompat.getColor(this, R.color.on_surface_variant);
+        // 选中胶囊随动态主题色着色，避免换色后仍是固定的薄荷绿
+        Drawable pill = mNavPill.getBackground().mutate();
+        if (pill instanceof GradientDrawable) {
+            int tint = ColorUtils.blendARGB(primary, Color.WHITE, 0.2f);
+            ((GradientDrawable) pill).setColor(Color.argb(0x2A, Color.red(tint), Color.green(tint), Color.blue(tint)));
+        }
         setTab(mBinding.tabVod, mBinding.iconVod, mBinding.textVod, mSelected == TAB_VOD, primary, normal);
         setTab(mBinding.tabLive, mBinding.iconLive, mBinding.textLive, false, primary, normal);
         setTab(mBinding.tabHistory, mBinding.iconHistory, mBinding.textHistory, mSelected == TAB_HISTORY, primary, normal);
-        setTab(mBinding.tabOffline, mBinding.iconOffline, mBinding.textOffline, false, primary, normal);
+        setTab(mBinding.tabOffline, mBinding.iconOffline, mBinding.textOffline, mSelected == TAB_OFFLINE, primary, normal);
         setTab(mBinding.tabSetting, mBinding.iconSetting, mBinding.textSetting, mSelected == TAB_SETTING, primary, normal);
+        updateNavPill(true);
     }
 
     private void setTab(LinearLayout tab, ImageView icon, TextView text, boolean selected, int primary, int normal) {
         int color = selected ? primary : normal;
         icon.setColorFilter(color, PorterDuff.Mode.SRC_IN);
         text.setTextColor(color);
-        tab.setBackgroundResource(selected ? R.drawable.bg_nav_selected : 0);
+        // 所有 Tab 常显 11sp 文字（未激活以中性色弱化），选中态仅由主色与滑动胶囊区分，
+        // 图标与文字坐标固定，避免切页时发生垂直跳动，提升对齐精度与辨识度
+        text.setVisibility(View.VISIBLE);
+        text.setAlpha(1f);
+        icon.setTranslationY(0f);
+    }
+
+    private ObjectAnimator mPillAnimator;
+
+    /** 选中胶囊沿导航轴向滑动；轻回弹近似 AVBox 的阻尼比 0.6 弹簧 */
+    private void updateNavPill(boolean animate) {
+        if (!mNavReady || mNavPill == null) return;
+        View target = mSelected == TAB_VOD ? mBinding.tabVod
+                : mSelected == TAB_HISTORY ? mBinding.tabHistory
+                : mSelected == TAB_OFFLINE ? mBinding.tabOffline : mBinding.tabSetting;
+        if (target.getWidth() <= 0 || target.getHeight() <= 0) return;
+        int pad = ResUtil.dp2px(3);
+        boolean rail = isRail();
+        if (mPillAnimator != null) mPillAnimator.cancel();
+        if (rail) {
+            mNavPill.getLayoutParams().height = target.getHeight() + pad * 2;
+            float to = mNavTabs.getTop() + target.getTop() - pad;
+            if (animate) {
+                mPillAnimator = ObjectAnimator.ofFloat(mNavPill, "translationY", mNavPill.getTranslationY(), to);
+                mPillAnimator.setDuration(220);
+                mPillAnimator.setInterpolator(new OvershootInterpolator(1.15f));
+                mPillAnimator.start();
+            } else mNavPill.setTranslationY(to);
+        } else {
+            mNavPill.getLayoutParams().width = target.getWidth() + pad * 2;
+            float to = mNavTabs.getLeft() + target.getLeft() - pad;
+            if (animate) {
+                mPillAnimator = ObjectAnimator.ofFloat(mNavPill, "translationX", mNavPill.getTranslationX(), to);
+                mPillAnimator.setDuration(220);
+                mPillAnimator.setInterpolator(new OvershootInterpolator(1.15f));
+                mPillAnimator.start();
+            } else mNavPill.setTranslationX(to);
+        }
+        mNavPill.requestLayout();
+        mNavPill.setVisibility(View.VISIBLE);
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -297,6 +454,10 @@ public class HomeActivity extends BaseActivity {
     private void checkOrientation(Configuration newConfig) {
         if (orientation != newConfig.orientation) {
             orientation = newConfig.orientation;
+            App.post(() -> {
+                layoutNavBar();
+                updateNavPill(false);
+            }, 100);
             RefreshEvent.home();
         }
     }
@@ -307,7 +468,7 @@ public class HomeActivity extends BaseActivity {
             change(3);
         } else if (mManager.isVisible(10) || mManager.isVisible(9) || mManager.isVisible(8) || mManager.isVisible(7) || mManager.isVisible(4) || mManager.isVisible(3)) {
             change(2);
-        } else if (mManager.isVisible(2) || mManager.isVisible(1)) {
+        } else if (mManager.isVisible(2) || mManager.isVisible(1) || mManager.isVisible(POS_OFFLINE)) {
             change(TAB_VOD);
         } else if (mManager.canBack(0)) {
             if (PlaybackService.isRunning()) Util.moveToBackground(this);

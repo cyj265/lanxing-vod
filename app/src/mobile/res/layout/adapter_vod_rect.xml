@@ -5,7 +5,8 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:layout_margin="8dp"
-    android:foreground="@drawable/shape_vod">
+    android:foreground="@drawable/shape_vod"
+    android:stateListAnimator="@animator/selector_card_press">
 
     <com.google.android.material.imageview.ShapeableImageView
         android:id="@+id/image"

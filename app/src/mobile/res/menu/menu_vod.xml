@@ -2,13 +2,7 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <item
-        android:id="@+id/search"
-        android:icon="@drawable/ic_action_search"
-        android:title="@string/menu_search"
-        app:iconTint="@color/white"
-        app:showAsAction="always" />
-
+    <!-- 搜索与历史已由底部导航的圆形搜索钮和「历史」Tab 承载，顶部只保留收藏与动态筛选 -->
     <item
         android:id="@+id/filter"
         android:icon="@drawable/ic_action_filter"
@@ -21,13 +15,6 @@
         android:id="@+id/keep"
         android:icon="@drawable/ic_action_keep"
         android:title="@string/app_keep"
-        app:iconTint="@color/white"
-        app:showAsAction="always" />
-
-    <item
-        android:id="@+id/history"
-        android:icon="@drawable/ic_action_history"
-        android:title="@string/app_history"
         app:iconTint="@color/white"
         app:showAsAction="always" />
 

@@ -204,9 +204,12 @@ public class CollectFragment extends BaseFragment implements
     }
 
     private int getCount() {
-        int count = ResUtil.isLand(requireActivity()) ? 2 : 1;
-        if (ResUtil.isPad()) count++;
-        return count;
+        int base = ResUtil.isLand(requireActivity()) ? 2 : 1;
+        if (ResUtil.isPad()) base++;
+        // 大屏按可用宽度自适应列数（目标横卡宽 260dp），并预留侧边 Rail 的 92dp
+        int available = ResUtil.getScreenWidth() - (ResUtil.isPad() ? ResUtil.dp2px(92) : 0);
+        int target = Math.max(1, available / Math.max(1, ResUtil.dp2px(260)));
+        return Math.clamp(target, base, base + 2);
     }
 
     private void buildLineList() {

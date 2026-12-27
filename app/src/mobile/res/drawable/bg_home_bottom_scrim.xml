@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 底部渐变遮罩：压暗悬浮导航背后的内容，避免卡片文字透过玻璃造成噪点 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:endColor="#CC000000"
+        android:startColor="@color/transparent"
+        android:type="linear" />
+</shape>

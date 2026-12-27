@@ -4,17 +4,15 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="true"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        app:navigationIcon="@drawable/ic_control_back"
-        app:navigationIconTint="@color/white"
         app:title="@string/offline_title"
-        app:titleTextAppearance="@style/ToolbarTextAppearance" />
+        app:titleTextAppearance="@style/ToolbarTextAppearance"
+        app:titleTextColor="@color/white" />
 
     <androidx.appcompat.widget.LinearLayoutCompat
         android:layout_width="match_parent"
@@ -65,25 +63,15 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingBottom="24dp"
+            android:paddingBottom="100dp"
             android:scrollbars="none" />
 
-        <com.google.android.material.textview.MaterialTextView
+        <include
             android:id="@+id/empty"
-            android:layout_width="match_parent"
+            layout="@layout/view_empty"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:gravity="center"
-            android:lineSpacingExtra="6dp"
-            android:paddingStart="32dp"
-            android:paddingEnd="32dp"
-            android:shadowColor="@color/black"
-            android:shadowDx="0"
-            android:shadowDy="1"
-            android:shadowRadius="6"
-            android:text="@string/offline_empty"
-            android:textColor="@color/white"
-            android:textSize="14sp"
             android:visibility="gone" />
 
     </FrameLayout>

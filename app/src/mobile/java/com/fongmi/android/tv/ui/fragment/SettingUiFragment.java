@@ -18,12 +18,14 @@ import com.fongmi.android.tv.api.config.WallConfig;
 import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.databinding.FragmentSettingUiBinding;
 import com.fongmi.android.tv.event.ConfigEvent;
+import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.impl.Callback;
 import com.fongmi.android.tv.impl.ConfigListener;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.base.BaseFragment;
 import com.fongmi.android.tv.ui.dialog.ConfigDialog;
+import com.fongmi.android.tv.ui.dialog.ThemeDialog;
 import com.fongmi.android.tv.utils.FileChooser;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.PermissionUtil;
@@ -33,7 +35,7 @@ import com.fongmi.android.tv.ui.dialog.GlassAlertDialogBuilder;
 import java.util.ArrayList;
 import java.util.List;
 
-public class SettingUiFragment extends BaseFragment implements ConfigListener {
+public class SettingUiFragment extends BaseFragment implements ConfigListener, ThemeDialog.Listener {
 
     private FragmentSettingUiBinding mBinding;
     private String[] walls;
@@ -64,7 +66,14 @@ public class SettingUiFragment extends BaseFragment implements ConfigListener {
         mBinding.autoPlay.setOnClickListener(this::setAutoPlay);
         mBinding.homeDiscover.setOnClickListener(this::setHomeDiscover);
         mBinding.homeContinue.setOnClickListener(this::setHomeContinue);
+        mBinding.themeColor.setOnClickListener(v -> ThemeDialog.show(this));
         mBinding.wall.setOnClickListener(this::onWall);
+    }
+
+    @Override
+    public void setTheme(int color) {
+        Setting.putThemeColor(color);
+        RefreshEvent.theme();
     }
 
     private void setAutoPlay(View view) {

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 平板 Rail 左侧渐变遮罩：压暗侧栏背后内容，突出玻璃层次 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="0"
+        android:endColor="@color/transparent"
+        android:startColor="#99000000"
+        android:type="linear" />
+</shape>

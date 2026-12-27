@@ -30,6 +30,7 @@ public abstract class BaseFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         isViewCreated = true;
         bindNavBarScroll(view);
+        BaseActivity.tintToolbarTitle(view);
         if (getUserVisibleHint()) {
             lazyLoad();
             isDataLoaded = true;

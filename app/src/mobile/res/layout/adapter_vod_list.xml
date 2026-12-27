@@ -7,6 +7,7 @@
     android:layout_margin="8dp"
     android:background="@drawable/shape_vod_list"
     android:foreground="@drawable/shape_vod"
+    android:stateListAnimator="@animator/selector_card_press"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:padding="12dp">

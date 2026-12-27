@@ -28,6 +28,8 @@
     <color name="white_90">#E6FFFFFF</color>
 
     <color name="primary">#1FD6A6</color>
+    <!-- 全局点击高光：M3 默认 10% 的 2 倍，保证深色海报卡上按压可见 -->
+    <color name="ripple_highlight">#33FFFFFF</color>
 
     <color name="bg">#121212</color>
 
@@ -42,9 +44,10 @@
     <!-- 与 DialogGlass 的代码底板保持一致（60% 不透明） -->
     <color name="sheet_bg">#E61B1E26</color>
 
-    <!-- 液态玻璃三层材质，见 ui/custom/GlassDrawable.java：底色 / 顶部高光线 / 圆角描边 -->
-    <color name="glass_bg">#A6121212</color>
-    <color name="glass_hairline">#55FFFFFF</color>
-    <color name="glass_stroke">#33FFFFFF</color>
+    <!-- 液态玻璃三层材质，见 ui/custom/GlassDrawable.java：底色 / 柔和受光高光 / 圆角描边
+         高光收敛到 8% 白并两端渐隐，避免亮壁纸上出现突兀亮条；描边收敛到 6% 白 -->
+    <color name="glass_bg">#B8121212</color>
+    <color name="glass_hairline">#14FFFFFF</color>
+    <color name="glass_stroke">#0AFFFFFF</color>
 
 </resources>

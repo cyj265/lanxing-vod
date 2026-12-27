@@ -13,6 +13,7 @@ import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.SystemBarStyle;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.Toolbar;
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewbinding.ViewBinding;
 
@@ -36,6 +37,7 @@ public abstract class BaseActivity extends AppCompatActivity {
         enableDynamicColor();
         super.onCreate(savedInstanceState);
         setContentView(getBinding().getRoot());
+        tintToolbarTitle(findViewById(android.R.id.content));
         EventBus.getDefault().register(this);
         initView(savedInstanceState);
         setBackCallback();
@@ -55,6 +57,22 @@ public abstract class BaseActivity extends AppCompatActivity {
 
     protected boolean customWall() {
         return true;
+    }
+
+    /**
+     * 统一所有 Toolbar 标题为纯白：Material3 动态取色下 title 会被渲染成约 80% 灰白，
+     * 与列表正文的纯白层级不一致，XML 的 titleTextColor 也不总能覆盖。
+     */
+    public static void tintToolbarTitle(View root) {
+        if (!(root instanceof ViewGroup)) return;
+        ViewGroup group = (ViewGroup) root;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child instanceof Toolbar) {
+                Toolbar toolbar = (Toolbar) child;
+                toolbar.post(() -> toolbar.setTitleTextColor(Color.WHITE));
+            } else if (child instanceof ViewGroup) tintToolbarTitle(child);
+        }
     }
 
     protected void initView(Bundle savedInstanceState) {

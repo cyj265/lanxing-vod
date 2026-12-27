@@ -5,6 +5,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.view.View;
 import android.view.Window;
+import android.view.animation.DecelerateInterpolator;
 
 import com.fongmi.android.tv.utils.ResUtil;
 
@@ -34,12 +35,24 @@ public final class DialogGlass {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             window.setBackgroundBlurRadius(ResUtil.dp2px(BLUR_DP));
         }
+        animateIn(window.getDecorView(), 0.92f);
     }
 
     /** 底部弹窗：把内容根的背景统一替换掉，忽略各布局自己写的不透明底色 */
     public static void applySheet(View content) {
         if (content == null) return;
         content.setBackground(background(true));
+        animateIn(content, 0.94f);
+    }
+
+    /** 统一的 220ms 缩放淡入：面板在独立窗口内做动画，不影响窗口手势与返回键 */
+    private static void animateIn(View view, float from) {
+        if (view == null) return;
+        view.setScaleX(from);
+        view.setScaleY(from);
+        view.setAlpha(0f);
+        view.animate().scaleX(1f).scaleY(1f).alpha(1f)
+                .setDuration(220).setInterpolator(new DecelerateInterpolator()).start();
     }
 
     private static GradientDrawable background(boolean bottomSheet) {
