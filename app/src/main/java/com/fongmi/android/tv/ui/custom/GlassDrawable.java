@@ -38,7 +38,7 @@ public class GlassDrawable extends Drawable {
     /** 玻璃壳圆角统一取 @dimen/radius_lg，与模糊半径分离 */
     private static final int SHADE_COLOR = 0x08000000;
     /** 高光/暗带两端渐隐范围，避免平截亮线在亮壁纸上显出硬边 */
-    private static final float EDGE_FADE_DP = 18f;
+    private static final float EDGE_FADE_DP = 24f;
 
     /**
      * 玻璃背景背后的内容变化并不频繁，没必要跟着 60fps 重绘整棵内容树。
@@ -223,7 +223,7 @@ public class GlassDrawable extends Drawable {
 
         boolean vertical = b.height() > b.width();
         float fade = dp(EDGE_FADE_DP);
-        float edge = dp(1.5f);
+        float edge = dp(1.2f);
         float thick = dp(2f);
         int hairline = ResUtil.getColor(R.color.glass_hairline);
         mLinePaint.setStyle(Paint.Style.FILL);

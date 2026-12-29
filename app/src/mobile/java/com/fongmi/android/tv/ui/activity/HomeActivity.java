@@ -275,15 +275,20 @@ public class HomeActivity extends BaseActivity {
 
     /**
      * 横条形态按可见 Tab 数与屏幕可用宽度计算胶囊宽度并居中，杜绝在宽屏上被拉成一长条；
-     * Rail 形态宽度固定、高度自适应内容。
+     * 大屏采用轻量化尺寸（总宽 300dp 上限）且横竖屏一致，手机保持原有紧凑尺寸。
      */
     private void layoutNavBar() {
         if (isRail() || mBinding == null || mBinding.navBottom == null) return;
         int count = mBinding.tabLive.getVisibility() == View.VISIBLE ? 5 : 4;
-        int maxWidth = count * (ResUtil.dp2px(68) + ResUtil.dp2px(6)) + ResUtil.dp2px(12);
-        int minWidth = count * (ResUtil.dp2px(54) + ResUtil.dp2px(6)) + ResUtil.dp2px(12);
+        boolean wide = getResources().getConfiguration().smallestScreenWidthDp >= 600;
+        int perMax = ResUtil.dp2px(wide ? 60 : 68);
+        int perMin = ResUtil.dp2px(wide ? 52 : 54);
+        int gap = ResUtil.dp2px(wide ? 6 : 6);
+        int cap = ResUtil.dp2px(wide ? 300 : 400);
+        int maxWidth = Math.min(cap, count * (perMax + gap) + ResUtil.dp2px(12));
+        int minWidth = count * (perMin + gap) + ResUtil.dp2px(12);
         int screen = getResources().getDisplayMetrics().widthPixels;
-        int available = screen - ResUtil.dp2px(24) - ResUtil.dp2px(64);
+        int available = screen - ResUtil.dp2px(24) - ResUtil.dp2px(wide ? 80 : 64);
         int width = Math.min(maxWidth, Math.max(minWidth, available));
         width = Math.min(width, Math.max(available, ResUtil.dp2px(220)));
         ViewGroup.LayoutParams lp = mBinding.navBottom.getLayoutParams();
@@ -299,7 +304,7 @@ public class HomeActivity extends BaseActivity {
         int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
         int status = id > 0 ? getResources().getDimensionPixelSize(id) : 0;
         ViewGroup.LayoutParams lp = mBinding.topScrim.getLayoutParams();
-        lp.height = ResUtil.dp2px(150) + status;
+        lp.height = ResUtil.dp2px(110) + status;
         mBinding.topScrim.setLayoutParams(lp);
     }
 
@@ -309,7 +314,9 @@ public class HomeActivity extends BaseActivity {
             if (!isRail()) {
                 int gesture = insets.getInsets(WindowInsetsCompat.Type.systemGestures()).bottom;
                 int nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
-                int bottom = Math.max(ResUtil.dp2px(12), Math.max(gesture, nav) + ResUtil.dp2px(8));
+                boolean wide = getResources().getConfiguration().smallestScreenWidthDp >= 600;
+                int base = ResUtil.dp2px(wide ? 20 : 12);
+                int bottom = Math.max(base, Math.max(gesture, nav) + ResUtil.dp2px(8));
                 ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
                 if (lp.bottomMargin != bottom) {
                     lp.bottomMargin = bottom;

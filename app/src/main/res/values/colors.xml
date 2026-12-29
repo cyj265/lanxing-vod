@@ -47,7 +47,7 @@
     <!-- 液态玻璃三层材质，见 ui/custom/GlassDrawable.java：底色 / 柔和受光高光 / 圆角描边
          高光收敛到 8% 白并两端渐隐，避免亮壁纸上出现突兀亮条；描边收敛到 6% 白 -->
     <color name="glass_bg">#B8121212</color>
-    <color name="glass_hairline">#14FFFFFF</color>
+    <color name="glass_hairline">#0AFFFFFF</color>
     <color name="glass_stroke">#0AFFFFFF</color>
 
 </resources>
