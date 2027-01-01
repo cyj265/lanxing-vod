@@ -61,6 +61,7 @@ public class GlassDrawable extends Drawable {
     private final Choreographer.FrameCallback mFrame;
     private final float mRadiusPx;
     private final float mCornerRadiusPx;
+    private boolean mCircle;
     private final boolean mV31;
 
     private Bitmap mCache;
@@ -134,6 +135,16 @@ public class GlassDrawable extends Drawable {
         return value * mContent.getResources().getDisplayMetrics().density;
     }
 
+    /** 正圆轮廓（搜索圆钮）；默认圆角胶囊 */
+    public void setCircle(boolean circle) {
+        mCircle = circle;
+        invalidateSelf();
+    }
+
+    private float radiusFor(Rect b) {
+        return mCircle ? Math.min(b.width(), b.height()) * 0.5f : mCornerRadiusPx;
+    }
+
     private void ensureCache(int w, int h) {
         if (mCache != null && mCache.getWidth() >= w && mCache.getHeight() >= h) return;
         if (mCache != null) mCache.recycle();
@@ -156,14 +167,15 @@ public class GlassDrawable extends Drawable {
         canvas.save();
         mClipRectF.set(b.left, b.top, b.right, b.bottom);
         mClipPath.rewind();
-        mClipPath.addRoundRect(mClipRectF, mCornerRadiusPx, mCornerRadiusPx, Path.Direction.CW);
+        float radius = radiusFor(b);
+        mClipPath.addRoundRect(mClipRectF, radius, radius, Path.Direction.CW);
         canvas.clipPath(mClipPath);
         if (mV31) {
             drawV31(canvas, b);
         } else {
             drawLegacy(canvas, b);
         }
-        drawGlassLayer(canvas, b);
+        drawGlassLayer(canvas, b, radius);
         canvas.restore();
     }
 
@@ -217,9 +229,9 @@ public class GlassDrawable extends Drawable {
      * 玻璃质感层：半透明底色 + 两端渐隐的柔和受光高光 + 下缘轻暗带 + 极淡圆角描边。
      * 高光不再是一条平截亮线，而是沿胶囊轴向由透明渐入渐出，与暗色玻璃及任意主题色融合。
      */
-    private void drawGlassLayer(Canvas canvas, Rect b) {
+    private void drawGlassLayer(Canvas canvas, Rect b, float radius) {
         mGlassRectF.set(b.left, b.top, b.right, b.bottom);
-        canvas.drawRoundRect(mGlassRectF, mCornerRadiusPx, mCornerRadiusPx, mGlassPaint);
+        canvas.drawRoundRect(mGlassRectF, radius, radius, mGlassPaint);
 
         boolean vertical = b.height() > b.width();
         float fade = dp(EDGE_FADE_DP);
@@ -257,14 +269,14 @@ public class GlassDrawable extends Drawable {
         mLinePaint.setStyle(Paint.Style.STROKE);
         mLinePaint.setStrokeWidth(dp(1));
         mLinePaint.setColor(ResUtil.getColor(R.color.glass_stroke));
-        canvas.drawRoundRect(mStrokeRectF, mCornerRadiusPx, mCornerRadiusPx, mLinePaint);
+        canvas.drawRoundRect(mStrokeRectF, radius, radius, mLinePaint);
     }
 
     @Override
     public void getOutline(@NonNull Outline outline) {
         Rect b = getBounds();
         if (b.isEmpty()) return;
-        outline.setRoundRect(b, mCornerRadiusPx);
+        outline.setRoundRect(b, radiusFor(b));
     }
 
     @Override

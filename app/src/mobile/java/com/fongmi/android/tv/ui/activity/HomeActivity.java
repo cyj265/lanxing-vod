@@ -51,6 +51,7 @@ import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.custom.FragmentStateManager;
 import com.fongmi.android.tv.ui.custom.GlassDrawable;
+import com.fongmi.android.tv.ui.custom.LiquidGlassView;
 import com.fongmi.android.tv.ui.fragment.HistoryFragment;
 import com.fongmi.android.tv.ui.fragment.OfflineFragment;
 import com.fongmi.android.tv.ui.fragment.SettingAboutFragment;
@@ -86,7 +87,10 @@ public class HomeActivity extends BaseActivity {
 
     private FragmentStateManager mManager;
     private ActivityHomeBinding mBinding;
-    private GlassDrawable mGlass;
+    private LiquidGlassView mGlass;
+    private LiquidGlassView mSearchGlass;
+    private GlassDrawable mFallbackGlass;
+    private GlassDrawable mFallbackSearchGlass;
     private View mNavPill;
     private LinearLayout mNavTabs;
     private int orientation;
@@ -99,14 +103,24 @@ public class HomeActivity extends BaseActivity {
         switch (event.getAction()) {
             case MotionEvent.ACTION_DOWN:
                 v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(100).start();
+                pressGlass(v, true);
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
                 v.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+                pressGlass(v, false);
                 break;
         }
         return false;
     };
+
+    /** 按压时同步提亮对应玻璃层的边缘辉光 */
+    private void pressGlass(View v, boolean pressed) {
+        if (mBinding == null) return;
+        boolean search = v == mBinding.navSearch;
+        LiquidGlassView glass = search ? mSearchGlass : mGlass;
+        if (glass != null) glass.setPress(pressed);
+    }
 
     @Override
     protected ViewBinding getBinding() {
@@ -133,8 +147,23 @@ public class HomeActivity extends BaseActivity {
     @Override
     protected void initView(Bundle savedInstanceState) {
         orientation = getResources().getConfiguration().orientation;
-        mGlass = new GlassDrawable(mBinding.container);
-        mBinding.navBottom.setBackground(mGlass);
+        // 液态玻璃（API 33+）直接由 View 承载；编译失败或旧系统回退到旧磨砂玻璃 Drawable
+        if (mBinding.navGlass.init(mBinding.container)) {
+            mGlass = mBinding.navGlass;
+            mBinding.navBottom.setBackground(null);
+        } else {
+            mFallbackGlass = new GlassDrawable(mBinding.container);
+            mBinding.navBottom.setBackground(mFallbackGlass);
+        }
+        // 搜索圆钮与胶囊同材质：正圆液态玻璃，复用同一背景采样源
+        mBinding.navSearchGlass.setCircle(true);
+        if (mBinding.navSearchGlass.init(mBinding.container)) {
+            mSearchGlass = mBinding.navSearchGlass;
+        } else {
+            mFallbackSearchGlass = new GlassDrawable(mBinding.container);
+            mFallbackSearchGlass.setCircle(true);
+            mBinding.navSearch.setBackground(mFallbackSearchGlass);
+        }
         mNavPill = mBinding.navPill;
         mNavTabs = mBinding.navTabs;
         bindTabs();
@@ -162,6 +191,7 @@ public class HomeActivity extends BaseActivity {
     protected void onResume() {
         super.onResume();
         if (mGlass != null) mGlass.setActive(true);
+        if (mSearchGlass != null) mSearchGlass.setActive(true);
         layoutNavBar();
         updateNavPill(false);
         checkUpdateIfNeeded();
@@ -179,6 +209,7 @@ public class HomeActivity extends BaseActivity {
     @Override
     protected void onPause() {
         if (mGlass != null) mGlass.setActive(false);
+        if (mSearchGlass != null) mSearchGlass.setActive(false);
         super.onPause();
     }
 
@@ -346,8 +377,10 @@ public class HomeActivity extends BaseActivity {
 
     public void change(int position) {
         if (position == TAB_VOD || position == TAB_HISTORY || position == TAB_SETTING || position == TAB_OFFLINE) {
+            boolean changed = mSelected != position;
             mSelected = position;
             updateNav();
+            if (changed && mGlass != null) mGlass.sweep();
         }
         setNavBarVisible(true);
         mManager.change(position == TAB_OFFLINE ? POS_OFFLINE : position);
@@ -491,10 +524,16 @@ public class HomeActivity extends BaseActivity {
         OkHttp.get().clear();
         Source.get().exit();
         Server.get().stop();
-        if (mGlass != null) {
-            mGlass.release();
-            mGlass = null;
+        if (mFallbackGlass != null) {
+            mFallbackGlass.release();
+            mFallbackGlass = null;
         }
+        if (mFallbackSearchGlass != null) {
+            mFallbackSearchGlass.release();
+            mFallbackSearchGlass = null;
+        }
+        mGlass = null;
+        mSearchGlass = null;
         super.onDestroy();
     }
 }

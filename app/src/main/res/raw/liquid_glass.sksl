@@ -1,0 +1,97 @@
+// 液态玻璃（Liquid Glass）着色器 — API 33+ AGSL
+// content 输入由 RenderEffect 链提供（前置高斯模糊后的背景画面）
+// 内容：圆角 SDF 边缘折射 + RGB 色散 + 左上镜面高光 + 底缘厚度内阴影 + 流动高光带 + 按压提亮
+uniform shader content;
+uniform float2 uSize;      // 节点尺寸 (px)
+uniform float  uRadius;    // 圆角半径 (px)
+uniform float  uEdge;      // 边缘折射带宽 (px)
+uniform float  uRefract;   // 边缘最大折射位移 (px)
+uniform float  uDisp;      // 色散比例（RGB 采样偏移系数）
+uniform float  uTintR;     // 玻璃底色 R
+uniform float  uTintG;     // 玻璃底色 G
+uniform float  uTintB;     // 玻璃底色 B
+uniform float  uTintA;     // 玻璃底色不透明度
+uniform float  uRim;       // 边缘高光强度
+uniform float2 uFlow;      // x: 光带中心 (0..1)，y: 光带强度 (0..1)
+uniform float  uPress;     // 按压增强 (0..1)
+
+float sdRoundBox(float2 p, float2 b, float r) {
+    float2 q = abs(p) - b + r;
+    return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+}
+
+half4 main(float2 fragCoord) {
+    float2 halfSize = uSize * 0.5;
+    float2 p = fragCoord - halfSize;
+    float d = sdRoundBox(p, halfSize, uRadius);
+    float aa = 1.0; // AGSL 无 fwidth，SDF 为像素单位，固定 1px 抗锯齿
+    float mask = clamp(0.5 - d / aa, 0.0, 1.0);
+    if (mask <= 0.001) return half4(0.0);
+
+    // SDF 梯度 → 外法线（有限差分）
+    float e = 1.0;
+    float2 grad = float2(
+        sdRoundBox(p + float2(e, 0.0), halfSize, uRadius) - d,
+        sdRoundBox(p + float2(0.0, e), halfSize, uRadius) - d);
+    float2 n = normalize(grad + float2(1e-5, 1e-5));
+
+    // 折射权重：越贴边越强，形成边缘弯曲放大
+    float rimT = clamp(1.0 + d / max(uEdge, 1.0), 0.0, 1.0);
+    float rim2 = rimT * rimT;
+    float bend = rim2 * uRefract;
+    float2 base = fragCoord + n * bend;
+    float2 disp = n * (bend * uDisp);
+
+    // RGB 分通道采样产生边缘色散；采样坐标钳制在视图范围内，避免越界采到空像素形成暗边
+    float2 cR = clamp(base + disp, float2(0.5), uSize - 0.5);
+    float2 cG = clamp(base, float2(0.5), uSize - 0.5);
+    float2 cB = clamp(base - disp, float2(0.5), uSize - 0.5);
+    half4 sR = content.eval(cR);
+    half4 sG = content.eval(cG);
+    half4 sB = content.eval(cB);
+    float3 bgR = sR.rgb / max(sR.a, 0.001);
+    float3 bgG = sG.rgb / max(sG.a, 0.001);
+    float3 bgB = sB.rgb / max(sB.a, 0.001);
+    float3 bg = float3(bgR.r, bgG.g, bgB.b);
+
+    // 通透感：提升背后色彩饱和度与亮度
+    float luma = dot(bg, float3(0.2126, 0.7152, 0.0722));
+    bg = mix(float3(luma), bg, 1.16);
+    bg = clamp(bg * 1.03, 0.0, 1.0);
+
+    // 玻璃着色
+    float3 col = mix(bg, float3(uTintR, uTintG, uTintB), uTintA);
+
+    // 上下厚度渐变：上亮下暗
+    float gy = fragCoord.y / max(uSize.y, 1.0);
+    col += float3(1.0) * (0.075 * (1.0 - smoothstep(0.0, 0.55, gy)));
+    col *= 1.0 - 0.16 * smoothstep(0.55, 1.0, gy);
+
+    // 边缘镜面高光：左上受光最强
+    float2 lightDir = normalize(float2(-0.42, -0.91));
+    float facing = max(dot(n, lightDir), 0.0);
+    float rim4 = rim2 * rim2;
+    float spec = rim4 * (0.16 + 0.84 * facing) * uRim;
+    col += float3(1.0) * spec * 0.62;
+
+    // 底缘内阴影，形成玻璃厚度
+    float shade = rim2 * max(n.y, 0.0) * 0.32;
+    col *= 1.0 - shade;
+
+    // 流动高光带（切换 Tab 时扫过）
+    float fx = fragCoord.x / max(uSize.x, 1.0);
+    float fxd = (fx - uFlow.x) / 0.16;
+    float band = exp(-fxd * fxd) * uFlow.y;
+    col += float3(1.0) * band * (0.24 + 0.36 * (1.0 - gy));
+
+    // 按压增强：整体提亮 + 边缘辉光
+    col += float3(1.0) * (uPress * (0.06 + 0.16 * rim2));
+
+    // 极细边缘描边，避免与底部遮罩产生硬切
+    float line = smoothstep(-1.6, -0.5, d) * mask;
+    float lineSpec = 0.20 + 0.80 * facing;
+    col = mix(col, float3(1.0), line * lineSpec * 0.42 * uRim);
+
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col * mask), half(mask));
+}
